@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Par2Ide.Cli/Par2Ide.Cli.csproj" />
+    <Project Path="src/Par2Ide.Core/Par2Ide.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Par2Ide.Core.Tests/Par2Ide.Core.Tests.csproj" />
+  </Folder>
+</Solution>
