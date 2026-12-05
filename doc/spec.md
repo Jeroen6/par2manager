@@ -1,0 +1,198 @@
+# Par2 IDE v1 specification
+
+Par2 IDE v1 indexes the PAR2 sets under one root folder (local disk, USB disk or network share) and shows which
+files are covered, when their parity was made, when it was last checked, and what still has no parity. From the
+tree you create parity per node or for everything that remains, with a per-file or per-folder strategy, and you
+verify or repair on demand.
+
+## Scope
+
+| In v1 | Later |
+| --- | --- |
+| Open a root (local disk, USB disk, network share) | Several roots in one window |
+| Index existing PAR2 sets in any layout: per file, per folder, multi-folder | Convert a set to another strategy (file ↔ folder) |
+| Catalog in `<root>/.paride/` (SQLite + event log) | Scheduled background verification |
+| Tree with health, made and last-checked dates | Headless agent / service on Debian |
+| Create parity per node, or *auto* for everything without parity | Notifications, reports, shell integration |
+| Strategies: per file, per folder (recursive, capped) | Bitrot-versus-edit automatic repair |
+| Verify and repair a node on demand | Second parallel job on NVMe |
+| Concurrency by physical disk / server | Incremental re-index (cache parsed par2 files) |
+
+## The `.paride` folder
+
+The catalog lives on the root itself, so it travels with an external disk and works the same from Windows and
+Debian. It is mostly a cache: everything except the verify history can be rebuilt by re-indexing the par2 files.
+
+```text
+E:\
+├─ .paride\
+│  ├─ root.json        root ID, format version, media type, thresholds, redundancy, verify interval
+│  ├─ catalog.db       SQLite: sets, covered files, scanned files, verify history
+│  ├─ catalog.db.bak   copy refreshed when a session closes with a healthy catalog
+│  └─ events.jsonl     append-only log: indexed, created, verified, repaired
+├─ Photos\
+└─ Archive\
+```
+
+| Table | Holds | Rebuildable from par2 files |
+| --- | --- | --- |
+| `par_set` | recovery set ID, index file, base path, strategy, block size, source/recovery blocks, sizes, created date, creator | yes |
+| `par_file` | the par2 files of each set | yes |
+| `set_file` | per covered file: par2 file ID, name, length, resolved path, status | yes |
+| `fs_file` | per scanned file: path, size, mtime, excluded | yes, by rescanning |
+| `verify` | per set and run: start, end, outcome, damaged blocks, recovery blocks available, damaged files | **no**: history |
+
+- Paths are stored relative to the root with `/` separators, so `E:\` on Windows and `/media/user/archive` on
+  Debian are the same root, identified by the root ID (GUID) in `root.json`.
+- Times are stored as UTC ISO 8601.
+
+### Redundancy of the catalog
+
+Only the verify history exists nowhere else. It is kept twice, in two independent forms, plus a backup:
+
+1. **`catalog.db`**, the working copy, opened with `PRAGMA quick_check`.
+2. **`catalog.db.bak`**, refreshed after each session in which the catalog was healthy. Restoring it loses at most
+   one session, and the newer events are replayed from the log.
+3. **`events.jsonl`**, one JSON line per event. A torn or corrupt line costs one event, never the file.
+
+Recovery order when the catalog fails its check: move it aside as `catalog.db.corrupt-<time>` (never delete),
+restore the backup and replay newer log events; if the backup fails too, create a new catalog and replay the whole
+log. A missing catalog with an existing log is rebuilt from the log.
+
+Rules:
+
+- **Network shares.** SQLite locking over SMB/NFS is unreliable and WAL needs shared memory. On network roots:
+  `journal_mode=DELETE`, `locking_mode=EXCLUSIVE`, one writer at a time. Locally: WAL.
+- **Read-only roots.** If `.paride` cannot be written, the catalog goes to the user's local app data
+  (`Par2Ide/roots/<hash of root path>`), and the UI says so.
+- **Case sensitivity.** NTFS compares names case-insensitively, ext4 does not; names are stored as found and
+  compared by the platform's rules.
+- **Visibility.** `.paride` is hidden on Windows and never indexed.
+
+## Indexing
+
+Indexing reads only the par2 files and the directory listing, never the protected data. Layout does not matter:
+every set is resolved from what its own packets say it covers.
+
+1. **Walk the root.** Record every file's relative path, size and mtime. Skip `.paride` and links.
+2. **Group par2 files into sets by recovery set ID** from the packet headers, not by file name.
+3. **Parse the critical packets**: Main (file IDs, block size), File Description (name, length, MD5s), Unicode
+   file name, Creator. Recovery slices are skipped by packet length; only their exponents are read, to count
+   recovery blocks. Packets with a wrong MD5 are skipped by scanning for the next packet header, so a damaged index
+   file is survived using the copies in the volume files.
+4. **Resolve names.** Names are relative to a base folder, normally the par2 file's own folder. Sets made with
+   par2cmdline `-B` are found by trying ancestor folders up to the root and keeping the one where most names exist.
+   Names that would escape the root are rejected.
+5. **Classify**: one file → *per file*; all files in the base folder → *per folder*; files in subfolders →
+   *multi-folder*.
+6. **Member status** without reading data: missing; size differs → changed; mtime newer than the set → changed;
+   otherwise covered.
+
+Edge cases:
+
+- A file in two sets is shown under both and counted as *overlap*; it is not an error.
+- Orphan sets (no names resolve) are reported with their expected names.
+- PAR2 records no creation date. The oldest mtime of the set's par2 files is used and shown as approximate; sets
+  created by Par2 IDE record the real date.
+- *Last checked* is unknown for imported sets (MultiPar keeps no log) until the first verify.
+- Names are bytes in PAR2: decoded as UTF-8 (or from the Unicode packet), else Latin-1, and flagged.
+- Excluded names (default `Thumbs.db`, `desktop.ini`, `.DS_Store`) never need parity.
+
+## Health
+
+Each file has one health state; a folder shows the worst state below it.
+
+| State | Meaning | Severity |
+| --- | --- | --- |
+| **Damaged** | the last verify listed the file as damaged, or a set names it and it is gone from disk | 3 (worst) |
+| **Missing parity** | no set covers the file | 2 |
+| **Dirty** | changed since its parity was made, never verified, or verify older than the interval (default 90 days) | 1 |
+| **Intact** | verified OK within the interval | 0 |
+
+- With overlapping sets the best-maintained set counts: one sound set is enough protection.
+- A verify that found damage marks only the files it listed; the other files it checked are intact.
+- Folders without data files (only par2 files) carry no state.
+
+## Creating parity
+
+Creation only adds sets for files no set covers yet; existing sets, including MultiPar's, are never touched.
+Every create starts with a preview of the planned sets; nothing is written until confirmed.
+
+| Strategy | Output | Use for |
+| --- | --- | --- |
+| Per file | `<file>.par2` + volumes next to the file | large files; unaffected when other files change |
+| Per folder | `<Folder>.par2` + volumes in the folder, covering its uncovered small files and, up to the cap, those of its subfolders | many small files that rarely change |
+
+Two ways to start: **per node** (choose strategy and redundancy; for a folder it applies to every uncovered file
+below) or **auto for all uncovered**.
+
+### Auto rule
+
+1. **Large files → per file.** Any uncovered file of 512 MB or more gets its own set.
+2. **Small files → per folder, recursive.** Walk bottom-up. Each folder starts a group with its own remaining small
+   files and absorbs each child folder's group unless that would exceed the cap; then the child stays a set of its
+   own.
+3. **Cap per set:** 8 GB of data or 10,000 files. Groups of fewer than 10 files are merged upward when the cap allows.
+4. **Output:** one `<Folder>.par2` in the top folder of each group, names relative to it (a multi-folder set).
+
+The cap exists because PAR2 allows at most 32,768 source blocks per set, so block size grows with set size:
+
+| Set size | Smallest possible block | Consequence |
+| --- | --- | --- |
+| 8 GB | 256 KB | fine for photos and documents |
+| 64 GB | 2 MB | a 20 KB file still takes a whole 2 MB block |
+| 1 TB | 32 MB | small files mostly padding; one flipped bit costs 32 MB of recovery |
+
+Rules:
+
+- A per-folder set covers only uncovered files, so sets never overlap. If `<Folder>.par2` exists, the new set gets a
+  date suffix: `<Folder>.2026-12-05.par2`.
+- Skipped: `.paride`, `*.par2`, excluded names.
+- Defaults in `root.json`: redundancy 10%, thresholds 512 MB / 8 GB / 10,000 files, verify interval 90 days.
+- Large per-file sets use 2,000–4,000 source blocks, not the maximum (see Memory and I/O).
+- Afterwards the set is indexed with its real creation date and its files show *dirty (never verified)* until the
+  first verify.
+
+## Storage media and concurrency
+
+On first index the app guesses the medium and asks the user to confirm; the answer is saved in `root.json`.
+Detection: Linux reads `/proc/self/mountinfo` and `/sys/dev/block/<dev>/queue/rotational`; network roots are
+recognised by UNC path or file system (`cifs`, `nfs`, …). Windows HDD/SSD detection is still to do. USB enclosures
+often report the wrong type, which is why the app asks.
+
+**One heavy job (create, verify or repair) at a time per queue; different queues run in parallel.**
+
+| Root on | One queue per | Example |
+| --- | --- | --- |
+| Local disk: HDD or SSD, internal or USB | physical disk | `D:` and `F:` on the same disk share one queue |
+| Network share | server | `\\nas\media` and `\\nas\photos` share one queue |
+
+- The server key is normalised: `\\nas`, `\\nas.local`, its IP address and an NFS/CIFS mount of the same host are
+  one key.
+- Media type sets the read order (path order on hard disks) and the memory sizing.
+- Storage is the bottleneck on hard disks, USB and network; the engine still uses all CPU cores inside a job.
+- Indexing is light and runs regardless of queues.
+
+## Memory and I/O
+
+- **Always pass `-m`.** par2cmdline defaults to 16 MB. Use `min(redundancy × set size, RAM budget)`: an 8 GB set at
+  10% needs about 800 MB and is then read in one sequential pass.
+- **Why:** when the recovery data does not fit, the engine works in slices of roughly `-m` ÷ recovery blocks, reading
+  that much from every source block per step. At 16 MB and 3,277 recovery blocks that is about 5 KB per read,
+  scattered over the whole set, which is very slow on a hard disk.
+- **Large per-file sets:** 2,000–4,000 source blocks instead of 32,768. Fewer recovery blocks means larger reads at
+  the same memory, and hundreds of recovery blocks are still plenty for bitrot.
+- par2cmdline-turbo buffers differently from par2cmdline; throughput on a USB hard disk is to be measured for several
+  `-m` values and block counts.
+
+## Verify and repair
+
+- **Verify** per node: a folder verifies every set below it, one job at a time per queue. Each run writes a `verify`
+  row and an `events.jsonl` line, including the list of damaged or missing files.
+- **Repair** asks first and keeps the damaged original until the user removes it.
+
+## Open questions
+
+- Network shares: is one writer at a time acceptable (Windows and Debian never indexing the same share at once)?
+- Default thresholds (512 MB per file, 8 GB / 10,000 files per set): tune against a real disk's file-size
+  distribution.
