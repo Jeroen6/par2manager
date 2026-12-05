@@ -4,6 +4,7 @@ using Par2Ide.Core.Catalog;
 using Par2Ide.Core.Engine;
 using Par2Ide.Core.Indexing;
 using Par2Ide.Core.Operations;
+using Par2Ide.Core.Planning;
 
 namespace Par2Ide.Cli;
 
@@ -14,6 +15,8 @@ internal static class Program
           par2ide index <root> [--sets] [--files]   index the root, store it in <root>/.paride, show the tree
           par2ide verify <root> [path]               verify every set covering path (default: whole root)
           par2ide repair <root> [path]               repair damaged sets covering path
+          par2ide plan <root> [path] [--per-file|--per-folder]          show the sets create would write
+          par2ide create <root> [path] [--per-file|--per-folder] [--yes] create parity for files without it
           par2ide config <root> [--media hdd|ssd|network|unknown] [--verify-days N]
         """;
 
@@ -31,6 +34,8 @@ internal static class Program
             "config" => Config(args[1], args.Skip(2).ToArray()),
             "verify" => Verify(args[1], args.Length > 2 ? args[2] : "").GetAwaiter().GetResult(),
             "repair" => Repair(args[1], args.Length > 2 ? args[2] : "").GetAwaiter().GetResult(),
+            "plan" => Create(args[1], args.Skip(2).ToArray(), execute: false).GetAwaiter().GetResult(),
+            "create" => Create(args[1], args.Skip(2).ToArray(), execute: true).GetAwaiter().GetResult(),
             _ => Fail(Usage),
         };
     }
@@ -142,6 +147,62 @@ internal static class Program
                 Console.WriteLine($"✗ {set.Par2Files[0]}  {Describe(outcome.Run)}");
             }
         }
+        return failed > 0 ? 1 : 0;
+    }
+
+    private static async Task<int> Create(string root, string[] opts, bool execute)
+    {
+        var path = opts.FirstOrDefault(o => !o.StartsWith("--", StringComparison.Ordinal)) ?? "";
+        var mode = opts.Contains("--per-file") ? PlanMode.PerFile : opts.Contains("--per-folder") ? PlanMode.PerFolder : PlanMode.Auto;
+        using var paride = ParideFolder.Open(root, Factory());
+        var index = paride.Index();
+        var planner = new CreatePlanner(paride.Config, rel => File.Exists(Path.Combine(paride.RootPath, rel)));
+        var plan = planner.Plan(index, RelPath(root, path), mode);
+        if (plan.Sets.Count == 0)
+        {
+            Console.WriteLine("Every file already has parity.");
+            return 0;
+        }
+
+        Console.WriteLine($"{"Set",-56} {"Strategy",-10} {"Files",6} {"Data",10} {"Block",9} {"Parity",10}");
+        foreach (var s in plan.Sets)
+            Console.WriteLine($"{s.Par2Path,-56} {(s.Strategy == PlannedStrategy.PerFile ? "file" : "folder"),-10} {s.Files.Count,6} " +
+                              $"{Size(s.DataBytes),10} {Size(s.BlockSize),9} {Size(s.ParityBytes),10}");
+        long left = new DriveInfo(Path.GetPathRoot(paride.RootPath)!).AvailableFreeSpace - plan.ParityBytes;
+        Console.WriteLine($"{plan.Sets.Count} sets, {plan.FileCount} files, {Size(plan.DataBytes)} data, {Size(plan.ParityBytes)} parity " +
+                          $"at {plan.RedundancyPercent}%; free space after: {(left < 0 ? "DOES NOT FIT, short " + Size(-left) : Size(left))}");
+        if (!execute) return 0;
+        if (left < 0) return 1;
+
+        if (!opts.Contains("--yes"))
+        {
+            if (Console.IsInputRedirected)
+            {
+                Console.Error.WriteLine("Add --yes to create without asking.");
+                return 2;
+            }
+            Console.Write($"Create {plan.Sets.Count} sets? [y/N] ");
+            if (!string.Equals(Console.ReadLine()?.Trim(), "y", StringComparison.OrdinalIgnoreCase)) return 0;
+        }
+        if (Engine() is not { } engine) return 2;
+
+        var service = new CreateService(paride, engine);
+        int failed = 0, n = 0;
+        foreach (var s in plan.Sets)
+        {
+            n++;
+            var progress = new ConsoleProgress($"[{n}/{plan.Sets.Count}] {s.Par2Path}");
+            var created = await service.CreateSetAsync(s, plan.RedundancyPercent, progress);
+            progress.Clear();
+            if (created.Success) Console.WriteLine($"✓ {s.Par2Path}  ({created.Engine.Duration.TotalSeconds:0.0} s)");
+            else
+            {
+                failed++;
+                Console.WriteLine($"✗ {s.Par2Path}  {created.Problem}");
+            }
+        }
+        paride.Index();
+        Console.WriteLine($"{plan.Sets.Count - failed} created, {failed} failed. New sets show as never verified until the first verify.");
         return failed > 0 ? 1 : 0;
     }
 
