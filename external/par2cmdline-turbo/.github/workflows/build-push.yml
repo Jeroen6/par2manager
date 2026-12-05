@@ -1,0 +1,24 @@
+name: par2cmdline push build
+
+on:
+  push:
+    branches:
+    - '**'
+    - '!master'
+    - '!turbo'
+
+jobs:
+  build-check-linux:
+    uses: ./.github/workflows/build-check-linux.yml
+
+  build-check-mingw:
+    uses: ./.github/workflows/build-check-mingw.yml
+
+  build-check-windows:
+    uses: ./.github/workflows/build-check-windows.yml
+
+  build-check-macos:
+    uses: ./.github/workflows/build-check-macos.yml
+
+  build-check-freebsd:
+    uses: ./.github/workflows/build-check-freebsd.yml

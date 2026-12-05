@@ -1,0 +1,23 @@
+name: par2cmdline CI MacOS
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  build-check-macos:
+    runs-on: macos-latest
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: prepare
+      run: brew install automake
+
+    - name: Build and test
+      run: |
+        ./automake.sh
+        ./configure
+        make -j"$(sysctl -n hw.ncpu)"
+        make check
+        make distcheck
