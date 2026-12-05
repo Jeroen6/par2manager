@@ -1,0 +1,20 @@
+<Project>
+  <!--
+    Builds par2cmdline-turbo from external/par2cmdline-turbo into tools/par2/<platform>/ before the
+    importing project builds. The script returns at once when the binary matches the source.
+    Skipped when PAR2_EXE is set or with -p:SkipPar2Build=true. A failed engine build is a warning,
+    not an error: the integration tests then report inconclusive.
+  -->
+  <PropertyGroup>
+    <Par2BuildCommand Condition="'$(OS)' == 'Windows_NT'">powershell -NoProfile -ExecutionPolicy Bypass -File "$(MSBuildThisFileDirectory)build-par2.ps1"</Par2BuildCommand>
+    <Par2BuildCommand Condition="'$(OS)' != 'Windows_NT'">bash "$(MSBuildThisFileDirectory)build-par2.sh"</Par2BuildCommand>
+  </PropertyGroup>
+
+  <Target Name="BuildPar2Engine" BeforeTargets="Build" Condition="'$(SkipPar2Build)' != 'true' and '$(PAR2_EXE)' == ''">
+    <Exec Command="$(Par2BuildCommand)" ContinueOnError="true" StandardOutputImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="Par2BuildExitCode" />
+    </Exec>
+    <Warning Condition="'$(Par2BuildExitCode)' != '0'"
+             Text="par2cmdline-turbo could not be built from external/ (see tools/build-par2.*). Integration tests will be inconclusive unless PAR2_EXE is set." />
+  </Target>
+</Project>

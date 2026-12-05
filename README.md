@@ -22,8 +22,18 @@ dotnet test
 dotnet run --project src/Par2Ide.Cli -- index E:\ --sets
 ```
 
-Integration tests need par2cmdline (or par2cmdline-turbo) as `par2` / `par2.exe` on `PATH`, or `PAR2_EXE`
-pointing at it. Without it they are reported inconclusive.
+The PAR2 engine is [par2cmdline-turbo](https://github.com/animetosho/par2cmdline-turbo), vendored as a git subtree in
+`external/par2cmdline-turbo` (see `external/README.md`). Building the test project also builds the engine into
+`tools/par2/<platform>/par2[.exe]` (git-ignored); the script returns at once when the binary is current.
+Run it by hand with `tools/build-par2.ps1` (Windows) or `tools/build-par2.sh` (Linux), `-Force` / `--force` to rebuild.
+
+| Platform | Needs |
+| --- | --- |
+| Windows | Visual Studio 2026 or Build Tools with "Desktop development with C++" (toolset v145) |
+| Debian / Ubuntu | `sudo apt install build-essential autoconf automake` |
+
+Integration tests look for the engine in `PAR2_EXE`, then `tools/par2/<platform>/`, then `PATH`; without one they are
+reported inconclusive. `-p:SkipPar2Build=true` skips the engine build.
 
 Without NuGet access, `dotnet build src/Par2Ide.Cli -p:NoSqlite=true` builds the CLI with an in-memory catalog.
 

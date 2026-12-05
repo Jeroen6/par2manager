@@ -33,6 +33,8 @@ Rules:
   later pulls fail or pull in upstream's whole history.
 - **Do not delete upstream files** (for example `tests/`) to save space. Deleted files conflict on every
   later pull.
+- **Never renormalize** this folder (`git add --renormalize`). Upstream's own `.gitattributes` applies inside it,
+  and renormalizing rewrites vendored files (for example the `.sln` line endings).
 - **Local patches** are allowed: commit them as normal commits touching only this folder, with a message
   starting `par2cmdline-turbo:`. `subtree pull` merges upstream changes with them; resolve conflicts
   like any merge.

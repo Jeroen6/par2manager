@@ -3,3 +3,8 @@ obj/
 .vs/
 *.user
 TestResults/
+
+# par2cmdline-turbo build output (tools/build-par2.*)
+tools/par2/
+# locally dropped engine binaries
+par/

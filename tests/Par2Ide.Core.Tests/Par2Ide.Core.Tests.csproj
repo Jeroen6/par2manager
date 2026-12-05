@@ -17,4 +17,7 @@
     <ProjectReference Include="..\..\src\Par2Ide.Core\Par2Ide.Core.csproj" />
   </ItemGroup>
 
+  <!-- Builds par2cmdline-turbo from external/ for the integration tests when it is missing or outdated. -->
+  <Import Project="..\..\tools\par2.targets" />
+
 </Project>
