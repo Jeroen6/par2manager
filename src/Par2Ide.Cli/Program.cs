@@ -1,90 +1,151 @@
 ﻿using System.Globalization;
+using Par2Ide.Core;
+using Par2Ide.Core.Catalog;
 using Par2Ide.Core.Indexing;
 
 namespace Par2Ide.Cli;
 
 internal static class Program
 {
+    private const string Usage = """
+        usage:
+          par2ide index <root> [--sets] [--files]   index the root, store it in <root>/.paride, show the tree
+          par2ide config <root> [--media hdd|ssd|network|unknown] [--verify-days N]
+        """;
+
     private static int Main(string[] args)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        if (args.Length < 2 || args[0] != "index")
+        if (args.Length < 2 || !Directory.Exists(args[1]))
         {
-            Console.Error.WriteLine("usage: par2ide index <root> [--files] [--sets]");
+            Console.Error.WriteLine(Usage);
             return 2;
         }
-        string root = args[1];
-        bool showFiles = args.Contains("--files");
-        bool showSets = args.Contains("--sets");
-        if (!Directory.Exists(root))
+        return args[0] switch
         {
-            Console.Error.WriteLine($"not a folder: {root}");
-            return 2;
-        }
+            "index" => Index(args[1], args.Contains("--sets"), args.Contains("--files")),
+            "config" => Config(args[1], args.Skip(2).ToArray()),
+            _ => Fail(Usage),
+        };
+    }
 
-        var index = RootIndexer.Index(root);
-        var tree = CoverageTree.Build(index);
+    private static ICatalogStoreFactory Factory() =>
+#if NO_SQLITE
+        new InMemoryCatalogStoreFactory();
+#else
+        new Par2Ide.Catalog.Sqlite.SqliteCatalogStoreFactory();
+#endif
 
-        Console.WriteLine($"Root      {index.RootPath}");
+    private static int Index(string root, bool showSets, bool showFiles)
+    {
+        using var paride = ParideFolder.Open(root, Factory());
+        var index = paride.Index();
+        var now = DateTime.UtcNow;
+        var tree = CoverageTree.Build(index, paride.HealthContext(now));
+
+        Console.WriteLine($"Root      {index.RootPath}   ({paride.Config.Media}, verify every {paride.Config.VerifyIntervalDays} days)");
+        Console.WriteLine($"Catalog   {paride.Directory}{(paride.IsFallbackLocation ? "  (root not writable: app-data fallback)" : "")}, {Describe(paride.OpenState)}" +
+                          (paride.CorruptLogLines > 0 ? $", {paride.CorruptLogLines} unreadable log lines skipped" : ""));
         Console.WriteLine($"Indexed   {index.Files.Count} files, {index.Sets.Count} sets in {index.Duration.TotalMilliseconds:0} ms");
-        Console.WriteLine($"Coverage  {tree.CoveredCount}/{tree.FileCount} files, {Pct(tree.CoveredBytes, tree.Bytes)} of {Size(tree.Bytes)}");
-        Console.WriteLine($"Problems  {tree.MissingCount} missing, {tree.ChangedCount} changed, {tree.OverlapCount} overlapping, " +
-                          $"{index.Sets.Count(s => s.IsOrphan)} orphan sets, {index.UnreadablePar2Files.Count} unreadable par2 files");
+        Console.WriteLine($"Health    {Icon(tree.Health)} {Label(tree.Health)}: {tree.DamagedCount} damaged, {tree.MissingCount} gone, " +
+                          $"{tree.ChangedCount} changed, {tree.NeverVerifiedCount} never verified, {tree.FileCount - tree.CoveredCount} without parity");
         Console.WriteLine();
 
-        if (showSets)
-        {
-            Console.WriteLine("Sets");
-            foreach (var s in index.Sets)
-            {
-                Console.WriteLine($"  {s.RecoverySetId.ToShortString()}  {s.Par2Files[0]}");
-                Console.WriteLine($"      {s.Strategy}, base '{s.BasePath}', {s.Members.Count} files, {Size(s.DataBytes)}, " +
-                                  $"block {Size(s.SliceSize)}, {s.SourceBlocks} source / {s.RecoveryBlocks} recovery blocks, " +
-                                  $"{s.Par2Files.Count} par2 files, created ~{s.CreatedUtcApprox:yyyy-MM-dd}, by {s.Creator ?? "?"}");
-                if (!s.HasMainPacket) Console.WriteLine("      ! no main packet");
-                if (s.DamagedPackets > 0) Console.WriteLine($"      ! {s.DamagedPackets} damaged packets");
-                if (s.UndescribedFiles > 0) Console.WriteLine($"      ! {s.UndescribedFiles} files without description");
-                foreach (var m in s.Members.Where(m => m.Status != MemberStatus.Covered || m.NameDecodedWithFallback))
-                    Console.WriteLine($"      - {m.Name}: {m.Status}{(m.NameDecodedWithFallback ? ", name not UTF-8" : "")}");
-            }
-            foreach (var u in index.UnreadablePar2Files) Console.WriteLine($"  unreadable: {u}");
-            Console.WriteLine();
-        }
+        if (showSets) PrintSets(index, now);
 
-        Console.WriteLine("Tree");
-        Print(tree, 1, showFiles);
-        return tree.MissingCount + tree.ChangedCount > 0 ? 1 : 0;
+        Console.WriteLine($"{"",-2}{"Name",-40} {"Made",-14} Checked");
+        Print(tree, 0, showFiles, now);
+        Console.WriteLine();
+        Console.WriteLine("✓ intact   ~ dirty (changed, or not verified in time)   ✗ damaged or gone   ○ missing parity");
+        return tree.Health == Health.Damaged ? 1 : 0;
     }
 
-    private static void Print(FolderNode node, int depth, bool showFiles)
+    private static int Config(string root, string[] opts)
+    {
+        using var paride = ParideFolder.Open(root, Factory());
+        var c = paride.Config;
+        for (int i = 0; i + 1 < opts.Length; i += 2)
+        {
+            c = opts[i] switch
+            {
+                "--media" => c with { Media = Enum.Parse<StorageMedia>(opts[i + 1], ignoreCase: true) },
+                "--verify-days" => c with { VerifyIntervalDays = int.Parse(opts[i + 1], CultureInfo.InvariantCulture) },
+                _ => throw new ArgumentException($"unknown option {opts[i]}"),
+            };
+        }
+        if (c != paride.Config) paride.UpdateConfig(c);
+        Console.WriteLine(File.ReadAllText(paride.ConfigPath));
+        return 0;
+    }
+
+    private static void PrintSets(RootIndex index, DateTime now)
+    {
+        Console.WriteLine("Sets");
+        foreach (var s in index.Sets)
+        {
+            Console.WriteLine($"  {s.RecoverySetId.ToShortString()}  {s.Par2Files[0]}");
+            Console.WriteLine($"      {s.Strategy}, base '{s.BasePath}', {s.Members.Count} files, {Size(s.DataBytes)}, " +
+                              $"{Size(s.SliceSize)} blocks, {s.SourceBlocks} source / {s.RecoveryBlocks} recovery, " +
+                              $"made {RelativeTime.Format(s.CreatedUtcApprox, now)} by {s.Creator ?? "?"}");
+            if (!s.HasMainPacket) Console.WriteLine("      ! no main packet");
+            if (s.DamagedPackets > 0) Console.WriteLine($"      ! {s.DamagedPackets} damaged packets in the par2 files");
+            if (s.UndescribedFiles > 0) Console.WriteLine($"      ! {s.UndescribedFiles} files without description");
+            foreach (var m in s.Members.Where(m => m.Status != MemberStatus.Covered || m.NameDecodedWithFallback))
+                Console.WriteLine($"      - {m.Name}: {m.Status}{(m.NameDecodedWithFallback ? ", name not UTF-8" : "")}");
+        }
+        foreach (var u in index.UnreadablePar2Files) Console.WriteLine($"  unreadable: {u}");
+        Console.WriteLine();
+    }
+
+    private static void Print(FolderNode node, int depth, bool showFiles, DateTime now)
     {
         string pad = new(' ', depth * 2);
-        Console.WriteLine($"{pad}{node.Name + "/",-28} {Tag(node.State),-12} {node.CoveredCount,5}/{node.FileCount,-5} " +
-                          $"{Pct(node.CoveredBytes, node.Bytes),6}  sets {node.SetCount,-4} " +
-                          $"{(node.OldestSetCreatedUtc is { } d ? "oldest ~" + d.ToString("yyyy-MM-dd") : "")}");
-        foreach (var child in node.Folders.Values) Print(child, depth + 1, showFiles);
+        string name = node.RelPath.Length == 0 ? "." : node.Name + "/";
+        string made = RelativeTime.Format(node.OldestSetCreatedUtc, now, none: "—");
+        string checkedText = node.CoveredCount == 0 ? "—" : node.NeverVerifiedCount > 0 ? "never" : RelativeTime.Format(node.OldestVerifiedUtc, now);
+        Console.WriteLine($"{(node.HasData ? Icon(node.Health) : " ")} {(pad + name),-40} {made,-14} {checkedText}");
+        foreach (var child in node.Folders.Values) Print(child, depth + 1, showFiles, now);
         if (!showFiles) return;
-        foreach (var f in node.Files)
+        foreach (var f in node.Files.Where(f => !f.Excluded))
         {
-            string sets = f.MissingFrom is { } m ? "named by " + m.RecoverySetId.ToShortString()
-                : string.Join(", ", f.Sets.Select(s => $"{s.RecoverySetId.ToShortString()} {s.Strategy}"));
-            Console.WriteLine($"{pad}  {RootIndexerName(f.RelPath),-28} {Tag(f.State),-12} {Size(f.Size),10}  {sets}");
+            string fileName = f.RelPath[(f.RelPath.LastIndexOf('/') + 1)..];
+            var set = f.MissingFrom ?? f.Sets.FirstOrDefault();
+            string fMade = set is null ? "—" : RelativeTime.Format(set.CreatedUtcApprox, now);
+            string fChecked = set is null ? "—" : RelativeTime.Format(f.LastVerifiedUtc, now);
+            string note = !f.OnDisk ? "  (gone from disk)" : f.DirtyReason == DirtyReason.Changed ? "  (changed)" : f.Sets.Count > 1 ? "  (in 2+ sets)" : "";
+            Console.WriteLine($"{Icon(f.Health)} {(pad + "  " + fileName),-40} {fMade,-14} {fChecked}{note}");
         }
     }
 
-    private static string RootIndexerName(string rel) => rel[(rel.LastIndexOf('/') + 1)..];
-
-    private static string Tag(NodeState s) => s switch
+    private static string Icon(Health h) => h switch
     {
-        NodeState.Ok => "ok",
-        NodeState.Excluded => "excluded",
-        NodeState.NotCovered => "not covered",
-        NodeState.Changed => "CHANGED",
-        NodeState.Missing => "MISSING",
+        Health.Intact => "✓",
+        Health.Dirty => "~",
+        Health.Damaged => "✗",
+        Health.MissingParity => "○",
+        _ => "?",
+    };
+
+    private static string Label(Health h) => h switch
+    {
+        Health.MissingParity => "missing parity",
+        _ => h.ToString().ToLowerInvariant(),
+    };
+
+    private static string Describe(CatalogOpenState s) => s switch
+    {
+        CatalogOpenState.Opened => "opened",
+        CatalogOpenState.Created => "created",
+        CatalogOpenState.RestoredFromBackup => "WAS DAMAGED, restored from backup",
+        CatalogOpenState.RebuiltFromLog => "rebuilt, verify history replayed from events.jsonl",
         _ => s.ToString(),
     };
 
-    private static string Pct(long part, long whole) => whole == 0 ? "-" : $"{100.0 * part / whole:0.0}%";
+    private static int Fail(string msg)
+    {
+        Console.Error.WriteLine(msg);
+        return 2;
+    }
 
     private static string Size(long b) => b switch
     {

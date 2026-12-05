@@ -8,8 +8,10 @@ Spec: (link removed)
 | Path | What |
 | --- | --- |
 | `src/Par2Ide.Core` | PAR2 packet reader, root indexer, coverage tree. No package dependencies. |
-| `src/Par2Ide.Cli` | `par2ide index <root> [--sets] [--files]` |
+| `src/Par2Ide.Catalog.Sqlite` | SQLite catalog store (`Microsoft.Data.Sqlite`). |
+| `src/Par2Ide.Cli` | `par2ide index <root> [--sets] [--files]`, `par2ide config <root> [--media hdd\|ssd\|network] [--verify-days N]` |
 | `tests/Par2Ide.Core.Tests` | MSTest. Integration tests build a small fixture root (< 1 MB) with par2. |
+| `tests/Par2Ide.Catalog.Sqlite.Tests` | SQLite store and recovery tests. |
 | `tests/fixtures/make-fixtures.sh` | Same fixture root from bash, for manual runs. |
 
 ## Build and test
@@ -23,11 +25,38 @@ dotnet run --project src/Par2Ide.Cli -- index E:\ --sets
 Integration tests need par2cmdline (or par2cmdline-turbo) as `par2` / `par2.exe` on `PATH`, or `PAR2_EXE`
 pointing at it. Without it they are reported inconclusive.
 
+Without NuGet access, `dotnet build src/Par2Ide.Cli -p:NoSqlite=true` builds the CLI with an in-memory catalog.
+
+## .paride folder
+
+| File | Purpose |
+| --- | --- |
+| `root.json` | root ID, media type, thresholds, redundancy, verify interval |
+| `catalog.db` | SQLite: sets, covered files, scanned files, verify history (WAL locally, DELETE + exclusive lock on network) |
+| `catalog.db.bak` | refreshed when a session closes with a healthy catalog |
+| `events.jsonl` | append-only log; verify history is replayed from it when the catalog is lost or damaged |
+
+If the root is not writable, the catalog goes to local app data (`Par2Ide/roots/<hash>`).
+
+## Health
+
+| State | Meaning |
+| --- | --- |
+| intact | verified OK within the interval (default 90 days) |
+| dirty | changed since its parity was made, never verified, or verify overdue |
+| missing parity | no set covers the file |
+| damaged | last verify listed the file as damaged, or a set names it and it is gone |
+
+Folders show the worst state below them (damaged > missing parity > dirty > intact).
+
 ## Status
 
 - [x] Packet reader: Main, FileDesc, Creator, UniFileN; recovery slices skipped; damaged packets skipped by resync
 - [x] Indexer: groups sets by recovery set ID, finds base path (also `-B` sets), per file / per folder / multi-folder
 - [x] Status per member: covered, missing, size mismatch, modified after set; orphans, overlap, excluded names
-- [ ] Catalog in `.paride/` (SQLite + events.jsonl)
+- [x] Catalog in `.paride/`: root.json, SQLite, backup, events.jsonl, recovery from backup or log
+- [x] Health per file and folder; relative dates
+- [ ] Media detection on Windows (HDD/SSD); Linux and network detection done
+- [ ] Incremental re-index (cache parsed par2 files by size + mtime)
 - [ ] Create parity (per node, auto plan), verify, repair via par2cmdline-turbo
 - [ ] Avalonia UI
