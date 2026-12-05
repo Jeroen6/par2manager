@@ -130,7 +130,9 @@ public static class CoverageTree
             Health h;
             DirtyReason reason = DirtyReason.None;
             if (v is not null && v.Outcome != VerifyOutcome.Ok && v.DamagedFiles.Contains(f.RelPath)) h = Health.Damaged;
-            else if (member.Status is MemberStatus.SizeMismatch or MemberStatus.ModifiedAfterSet) { h = Health.Dirty; reason = DirtyReason.Changed; }
+            else if (member.Status == MemberStatus.SizeMismatch
+                     || (member.Status == MemberStatus.ModifiedAfterSet && !VerifiedSince(v, f.LastWriteUtc)))
+            { h = Health.Dirty; reason = DirtyReason.Changed; }
             else if (v is null) { h = Health.Dirty; reason = DirtyReason.NeverVerified; }
             else if (ctx.NowUtc - v.FinishedUtc > ctx.VerifyInterval) { h = Health.Dirty; reason = DirtyReason.VerifyOverdue; }
             else h = Health.Intact;
@@ -144,6 +146,13 @@ public static class CoverageTree
         }
         return new FileNode(f.RelPath, f.Size, best, bestReason, false, sets, bestVerified);
     }
+
+    /// <summary>
+    /// A file whose modification time is newer than its set but whose content an OK verify checked afterwards
+    /// (for example after a repair) is not changed.
+    /// </summary>
+    private static bool VerifiedSince(VerifyRecord? v, DateTime lastWriteUtc) =>
+        v is { Outcome: VerifyOutcome.Ok } && v.FinishedUtc >= lastWriteUtc;
 
     private static void Roll(FolderNode node, RootIndex index)
     {

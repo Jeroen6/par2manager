@@ -1,7 +1,9 @@
 ﻿using System.Globalization;
 using Par2Ide.Core;
 using Par2Ide.Core.Catalog;
+using Par2Ide.Core.Engine;
 using Par2Ide.Core.Indexing;
+using Par2Ide.Core.Operations;
 
 namespace Par2Ide.Cli;
 
@@ -10,6 +12,8 @@ internal static class Program
     private const string Usage = """
         usage:
           par2ide index <root> [--sets] [--files]   index the root, store it in <root>/.paride, show the tree
+          par2ide verify <root> [path]               verify every set covering path (default: whole root)
+          par2ide repair <root> [path]               repair damaged sets covering path
           par2ide config <root> [--media hdd|ssd|network|unknown] [--verify-days N]
         """;
 
@@ -25,6 +29,8 @@ internal static class Program
         {
             "index" => Index(args[1], args.Contains("--sets"), args.Contains("--files")),
             "config" => Config(args[1], args.Skip(2).ToArray()),
+            "verify" => Verify(args[1], args.Length > 2 ? args[2] : "").GetAwaiter().GetResult(),
+            "repair" => Repair(args[1], args.Length > 2 ? args[2] : "").GetAwaiter().GetResult(),
             _ => Fail(Usage),
         };
     }
@@ -58,6 +64,112 @@ internal static class Program
         Console.WriteLine();
         Console.WriteLine("✓ intact   ~ dirty (changed, or not verified in time)   ✗ damaged or gone   ○ missing parity");
         return tree.Health == Health.Damaged ? 1 : 0;
+    }
+
+    private static Par2Engine? Engine()
+    {
+        var engine = Par2Engine.Locate();
+        if (engine is null)
+            Console.Error.WriteLine("par2 engine not found: build it with tools/build-par2.* or set PAR2_EXE.");
+        return engine;
+    }
+
+    private static string RelPath(string root, string path)
+    {
+        if (path.Length == 0) return "";
+        var full = Path.IsPathRooted(path) ? path : Path.Combine(Path.GetFullPath(root), path);
+        return Path.GetRelativePath(Path.GetFullPath(root), Path.GetFullPath(full)).Replace('\\', '/').TrimEnd('/') is var r && r == "." ? "" : r;
+    }
+
+    private static async Task<int> Verify(string root, string path)
+    {
+        if (Engine() is not { } engine) return 2;
+        using var paride = ParideFolder.Open(root, Factory());
+        var index = paride.Index();
+        var rel = RelPath(root, path);
+        var sets = VerifyService.SetsUnder(index, rel);
+        Console.WriteLine($"Verifying {sets.Count} sets under '{(rel.Length == 0 ? "." : rel)}' with {await engine.VersionAsync()}");
+        var service = new VerifyService(paride, engine);
+        int damaged = 0, failed = 0, n = 0;
+        foreach (var set in sets)
+        {
+            n++;
+            var progress = new ConsoleProgress($"[{n}/{sets.Count}] {set.Par2Files[0]}");
+            var run = await service.VerifySetAsync(set, progress);
+            progress.Clear();
+            var o = run.Record.Outcome;
+            if (o == VerifyOutcome.Damaged) damaged++;
+            if (o == VerifyOutcome.Failed) failed++;
+            Console.WriteLine($"{(o == VerifyOutcome.Ok ? "✓" : "✗")} {set.Par2Files[0]}  {Describe(run)}");
+            foreach (var f in run.Engine.Problems)
+                Console.WriteLine($"    {f.Status.ToString().ToLowerInvariant(),-8} {f.Name}{(f.BlocksTotal is { } t ? $" ({f.BlocksFound} of {t} blocks)" : "")}");
+        }
+        Console.WriteLine($"{sets.Count - damaged - failed} ok, {damaged} damaged, {failed} failed");
+        return damaged + failed > 0 ? 1 : 0;
+    }
+
+    private static async Task<int> Repair(string root, string path)
+    {
+        if (Engine() is not { } engine) return 2;
+        using var paride = ParideFolder.Open(root, Factory());
+        var index = paride.Index();
+        var latest = paride.Store.LatestVerifies();
+        var rel = RelPath(root, path);
+        var sets = VerifyService.SetsUnder(index, rel)
+            .Where(s => s.Members.Any(m => m.Status == MemberStatus.Missing)
+                        || (latest.TryGetValue(s.RecoverySetId, out var v) && v.Outcome == VerifyOutcome.Damaged))
+            .ToList();
+        if (sets.Count == 0)
+        {
+            Console.WriteLine("Nothing to repair: no set is known to be damaged. Run verify first.");
+            return 0;
+        }
+        var service = new RepairService(paride, engine);
+        int failed = 0;
+        foreach (var set in sets)
+        {
+            var progress = new ConsoleProgress(set.Par2Files[0]);
+            var outcome = await service.RepairSetAsync(set, progress);
+            progress.Clear();
+            if (outcome.Success)
+            {
+                Console.WriteLine($"✓ {set.Par2Files[0]}  repaired {outcome.Repaired.Count} file(s)");
+                foreach (var k in outcome.KeptOriginals) Console.WriteLine($"    kept damaged original: {k}");
+            }
+            else
+            {
+                failed++;
+                Console.WriteLine($"✗ {set.Par2Files[0]}  {Describe(outcome.Run)}");
+            }
+        }
+        return failed > 0 ? 1 : 0;
+    }
+
+    private static string Describe(SetRunResult run)
+    {
+        var r = run.Engine;
+        return run.Record.Outcome switch
+        {
+            VerifyOutcome.Ok => $"ok ({r.Duration.TotalSeconds:0.0} s)",
+            VerifyOutcome.Damaged when r.ExitCode == Par2ExitCode.RepairNotPossible =>
+                $"damaged, NOT repairable: {r.RecoveryBlocksShort} recovery blocks short",
+            VerifyOutcome.Damaged => $"damaged, repairable: {r.DamagedBlocks} bad blocks, {r.RecoveryBlocksAvailable} recovery blocks available",
+            _ => $"failed: exit {(int)r.ExitCode} ({r.ExitCode})",
+        };
+    }
+
+    /// <summary>One status line, rewritten in place.</summary>
+    private sealed class ConsoleProgress(string label) : IProgress<Par2Progress>
+    {
+        private readonly bool _interactive = !Console.IsOutputRedirected;
+        public void Report(Par2Progress p)
+        {
+            if (_interactive) Console.Write($"\r  {label}  {p.Phase} {p.Percent,5:0.0}%   ");
+        }
+        public void Clear()
+        {
+            if (_interactive) Console.Write("\r" + new string(' ', Math.Min(Console.WindowWidth - 1, label.Length + 30)) + "\r");
+        }
     }
 
     private static int Config(string root, string[] opts)

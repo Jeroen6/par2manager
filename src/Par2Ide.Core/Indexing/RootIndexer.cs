@@ -43,7 +43,7 @@ public static class RootIndexer
 
         var excludedNames = new HashSet<string>(options.ExcludedFileNames, StringComparer.OrdinalIgnoreCase);
         var excluded = new HashSet<string>(
-            files.Keys.Where(k => excludedNames.Contains(FileName(k))), options.PathComparer);
+            files.Keys.Where(k => excludedNames.Contains(FileName(k)) || IsKeptOriginal(k)), options.PathComparer);
 
         // Read every par2 file and group by recovery set ID.
         var groups = new Dictionary<Par2Id, List<(FsFile File, Par2FileContents Contents)>>();
@@ -87,6 +87,15 @@ public static class RootIndexer
             Excluded = excluded,
             Duration = sw.Elapsed,
         };
+    }
+
+    /// <summary>Damaged originals kept by a repair: "&lt;name&gt;.damaged" or "&lt;name&gt;.damaged-2".</summary>
+    internal static bool IsKeptOriginal(string rel)
+    {
+        int i = rel.LastIndexOf(".damaged", StringComparison.Ordinal);
+        if (i < 0) return false;
+        var rest = rel[(i + ".damaged".Length)..];
+        return rest.Length == 0 || (rest[0] == '-' && rest.Length > 1 && rest[1..].All(char.IsAsciiDigit));
     }
 
     private static ParSet BuildSet(
