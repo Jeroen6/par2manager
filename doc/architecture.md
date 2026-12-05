@@ -4,7 +4,7 @@
 
 | Project | Role | Depends on |
 | --- | --- | --- |
-| `src/Par2Ide.Core` | PAR2 packet reader, root indexer, coverage tree and health, `.paride` folder (config, event log, catalog interface), engine adapter | .NET only |
+| `src/Par2Ide.Core` | PAR2 packet reader, root indexer, coverage tree and health, `.paride` folder (config, event log, catalog interface), engine adapter, create planner, verify / repair / create services | .NET only |
 | `src/Par2Ide.Catalog.Sqlite` | SQLite catalog store | Core, Microsoft.Data.Sqlite |
 | `src/Par2Ide.Cli` | `par2ide` command line | Core, Catalog.Sqlite |
 | `src/Par2Ide.App` (planned) | Avalonia desktop app | Core, Catalog.Sqlite |
@@ -25,6 +25,24 @@ Target: .NET 10. Core has no package dependencies, so it builds and tests anywhe
 - The app runs the engine as a separate process: no linking, GPL-2.0 obligations limited to shipping its licence and
   source with the binary.
 - Lookup order: configured path, `PAR2_EXE`, `tools/par2/<platform>/` next to the repo or the app, `PATH`.
+
+## Engine adapter
+
+`Par2Engine` runs the engine and parses its output (`Par2OutputParser`): per-file verdicts (found, missing, damaged
+with block counts), data and recovery block totals, blocks short, "Repair complete", and progress lines
+(`Scanning: 42.5%`) split on CR and LF. Exit codes follow par2cmdline: 0 success, 1 repair possible, 2 repair not
+possible, 3 bad arguments, 4 insufficient critical data, 5 repair failed, 6 I/O error, 7 logic error, 8 out of memory.
+
+## Operations
+
+| Service | Does |
+| --- | --- |
+| `VerifyService` | verifies a set or every set under a path; records verify rows and log lines |
+| `RepairService` | repairs a set; renames backups to `.damaged`, restores mtimes; logs repaired + verify |
+| `CreatePlanner` | plans sets for uncovered files (auto, per file, per folder), regroups on toggle |
+| `CreateService` | writes a plan's sets, refuses stale plans, logs created events |
+
+The CLI (`par2ide index | verify | repair | plan | create | config`) is a thin layer over these.
 
 ## Indexing
 

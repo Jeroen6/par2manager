@@ -132,8 +132,13 @@ below) or **auto for all uncovered**.
 2. **Small files → per folder, recursive.** Walk bottom-up. Each folder starts a group with its own remaining small
    files and absorbs each child folder's group unless that would exceed the cap; then the child stays a set of its
    own.
-3. **Cap per set:** 8 GB of data or 10,000 files. Groups of fewer than 10 files are merged upward when the cap allows.
-4. **Output:** one `<Folder>.par2` in the top folder of each group, names relative to it (a multi-folder set).
+3. **Cap per set:** 8 GB of data or 10,000 files. Subfolders are absorbed smallest first, so small groups merge
+   upward whenever the cap allows. A folder whose own files exceed the cap is split, in name order, into
+   `<Folder>.part1.par2`, `<Folder>.part2.par2`, …
+4. **Output:** one `<Folder>.par2` in the deepest folder that contains all files of the group, names relative to it
+   (a multi-folder set when they sit in subfolders). A group of a single file becomes a per-file set.
+5. **Block size:** per-file sets about 2,000 blocks; folder sets the smallest multiple of 4 bytes (at least 4 KB)
+   that keeps the set within the PAR2 block limit.
 
 The cap exists because PAR2 allows at most 32,768 source blocks per set, so block size grows with set size:
 
@@ -150,8 +155,10 @@ Rules:
 - Skipped: `.paride`, `*.par2`, excluded names.
 - Defaults in `root.json`: redundancy 10%, thresholds 512 MB / 8 GB / 10,000 files, verify interval 90 days.
 - Large per-file sets use 2,000–4,000 source blocks, not the maximum (see Memory and I/O).
+- The plan is checked again before writing: a file that disappeared or changed size since planning stops that set.
+- File lists go to the engine on stdin, so a set may hold any number of files.
 - Afterwards the set is indexed with its real creation date and its files show *dirty (never verified)* until the
-  first verify.
+  first verify. A `created` event with the new recovery set ID is logged.
 
 ## Storage media and concurrency
 
@@ -175,12 +182,13 @@ often report the wrong type, which is why the app asks.
 
 ## Memory and I/O
 
-- **Always pass `-m`.** par2cmdline defaults to 16 MB. Use `min(redundancy × set size, RAM budget)`: an 8 GB set at
-  10% needs about 800 MB and is then read in one sequential pass.
+- **Always pass `-m`.** par2cmdline defaults to 16 MB; par2cmdline-turbo defaults to half of physical memory, which is
+  fine for one job but not for several. Par2 IDE passes `recovery data + 64 MB`, capped at a budget of a quarter of
+  available memory (256 MB – 4 GB): an 8 GB set at 10% needs about 800 MB and is then read in one sequential pass.
 - **Why:** when the recovery data does not fit, the engine works in slices of roughly `-m` ÷ recovery blocks, reading
   that much from every source block per step. At 16 MB and 3,277 recovery blocks that is about 5 KB per read,
   scattered over the whole set, which is very slow on a hard disk.
-- **Large per-file sets:** 2,000–4,000 source blocks instead of 32,768. Fewer recovery blocks means larger reads at
+- **Per-file sets:** about 2,000 source blocks (the turbo default) instead of up to 32,768. Fewer recovery blocks means larger reads at
   the same memory, and hundreds of recovery blocks are still plenty for bitrot.
 - par2cmdline-turbo buffers differently from par2cmdline; throughput on a USB hard disk is to be measured for several
   `-m` values and block counts.
@@ -189,7 +197,12 @@ often report the wrong type, which is why the app asks.
 
 - **Verify** per node: a folder verifies every set below it, one job at a time per queue. Each run writes a `verify`
   row and an `events.jsonl` line, including the list of damaged or missing files.
-- **Repair** asks first and keeps the damaged original until the user removes it.
+- **Repair** asks first. The engine keeps each damaged original as `<name>.1`; Par2 IDE renames it to
+  `<name>.damaged` (`-2`, `-3` … when taken) and gives the repaired file the original's modification time, so it does
+  not look edited. `*.damaged` files are excluded from coverage. A `repaired` event and the resulting verify are
+  logged.
+- A missing file restored by repair is newer than its set; it still counts as intact because an OK verify checked it
+  afterwards (a modification time newer than the set only makes a file dirty when no OK verify followed it).
 
 ## Open questions
 
