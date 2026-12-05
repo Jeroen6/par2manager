@@ -22,45 +22,8 @@ public sealed class FixtureRoot : IDisposable
     }
 
     /// <summary>The par2 executable, or null when none is installed.</summary>
-    /// <summary>
-    /// PAR2_EXE, then the engine built from external/ (tools/par2/&lt;platform&gt;/), then PATH.
-    /// par2cmdline syntax only; MultiPar's par2j uses different arguments.
-    /// </summary>
-    public static string? FindPar2()
-    {
-        var env = Environment.GetEnvironmentVariable("PAR2_EXE");
-        if (!string.IsNullOrEmpty(env) && File.Exists(env)) return env;
-        string name = OperatingSystem.IsWindows() ? "par2.exe" : "par2";
-
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-        {
-            if (!File.Exists(System.IO.Path.Combine(dir.FullName, "Par2Ide.slnx"))) continue;
-            var built = System.IO.Path.Combine(dir.FullName, "tools", "par2", PlatformFolder(), name);
-            if (File.Exists(built)) return built;
-            break;
-        }
-
-        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(System.IO.Path.PathSeparator))
-        {
-            if (dir.Length == 0) continue;
-            var candidate = System.IO.Path.Combine(dir, name);
-            if (File.Exists(candidate)) return candidate;
-        }
-        return null;
-    }
-
-    /// <summary>Folder name used by tools/build-par2.*: win-x64, linux-arm64, ...</summary>
-    public static string PlatformFolder()
-    {
-        string os = OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
-        string arch = System.Runtime.InteropServices.RuntimeInformation.OSArchitecture switch
-        {
-            System.Runtime.InteropServices.Architecture.X64 => "x64",
-            System.Runtime.InteropServices.Architecture.Arm64 => "arm64",
-            var a => a.ToString().ToLowerInvariant(),
-        };
-        return $"{os}-{arch}";
-    }
+    /// <summary>The engine for tests: PAR2_EXE, tools/par2/&lt;platform&gt;/, PATH (see Par2Engine.Locate).</summary>
+    public static string? FindPar2() => Par2Ide.Core.Engine.Par2Engine.Locate()?.ExecutablePath;
 
     public static FixtureRoot Create(string par2)
     {
