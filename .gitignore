@@ -1,0 +1,66 @@
+# when developing and you really want to clean everything up
+# run git clean -fdx
+# thx @spider-mario
+
+# compilation output
+par2
+libpar2.a
+libparpar*.a
+*.o
+.deps/
+par2.exe
+tests/*.exe
+
+# test output
+*.trs
+*.log
+tests/runtest*
+
+# unit test binaries
+tests/*_test
+tests/.dirstamp
+
+# autotools output
+aclocal.m4
+autom4te.cache/
+compile
+test-driver
+Makefile.in
+Makefile
+config.h
+config.status
+configure
+stamp-h
+stamp-h1
+src/.dirstamp
+parpar/*/.dirstamp
+install-sh
+missing
+ar-lib
+
+# windows
+Release/
+Debug/
+*.old
+*.vcxproj.user
+*.suo
+.vs/
+
+test.*
+# Linux perf record output
+perf.*
+# gcc -fprofile-use
+*.gcda
+
+# eclipse stuff you get when you point it at a Makefile project
+.cproject
+.project
+.settings
+
+# emacs files
+*~
+.#*
+\#*#
+.~lock.*#
+
+.vscode

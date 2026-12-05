@@ -1,0 +1,20 @@
+name: par2cmdline CI Linux
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  build-check-linux:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Build and test
+      run: |
+        ./automake.sh
+        ./configure
+        make -j"$(nproc)"
+        make check
+        make distcheck
