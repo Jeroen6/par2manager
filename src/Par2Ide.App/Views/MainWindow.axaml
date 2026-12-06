@@ -85,7 +85,10 @@
           </WrapPanel>
         </Border>
 
-        <TreeView x:Name="Tree" ItemsSource="{Binding Nodes}" SelectedItem="{Binding Selected}" Padding="4,0">
+        <!-- No horizontal scrolling: rows get the tree's width, so long names are trimmed and the date columns stay
+             under their headers. -->
+        <TreeView x:Name="Tree" ItemsSource="{Binding Nodes}" SelectedItem="{Binding Selected}" Padding="4,0"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
           <TreeView.ContextMenu>
             <ContextMenu>
               <MenuItem Header="Verify" Command="{Binding VerifySelectedCommand}" IsEnabled="{Binding MenuCanVerify}" />
@@ -111,7 +114,7 @@
               <Grid ColumnDefinitions="Auto,*,110,110" Margin="0,1">
                 <c:HealthIcon Grid.Column="0" Health="{Binding Health}" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="{Binding Weight}" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" />
+                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" Margin="0,0,12,0" />
                 <TextBlock Grid.Column="2" Text="{Binding Made}" FontSize="12.5" Foreground="#5F6773"
                            HorizontalAlignment="Right" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="3" Text="{Binding Checked}" FontSize="12.5" Foreground="#5F6773"
