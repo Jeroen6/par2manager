@@ -1,0 +1,99 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using Par2Ide.Core.Catalog;
+using Par2Ide.Core.Planning;
+
+namespace Par2Ide.App.ViewModels;
+
+/// <summary>
+/// Settings of one root, kept in its <c>.paride/root.json</c> so they travel with the disk (doc/ui.md, Settings).
+/// </summary>
+public sealed partial class SettingsViewModel : ObservableObject
+{
+    private const decimal MB = 1024 * 1024, GB = 1024 * MB;
+    private readonly RootConfig _original;
+
+    public SettingsViewModel(RootConfig config, string rootTitle)
+    {
+        _original = config;
+        RootTitle = rootTitle;
+        _redundancy = config.RedundancyPercent;
+        _recoveryFiles = config.RecoveryFileCount;
+        _uniform = config.UniformRecoveryFiles;
+        _strategy = StrategyChoice.For(config.DefaultStrategy);
+        _depth = config.SubfolderDepth;
+        _largeFilesSeparate = config.LargeFilesSeparate;
+        _largeFileMB = Math.Round(config.PerFileThresholdBytes / MB);
+        _capGB = Math.Round(config.FolderSetMaxBytes / GB, 1);
+        _capFiles = config.FolderSetMaxFiles;
+        _verifyDays = config.VerifyIntervalDays;
+        _media = config.Media;
+        _parallel = config.ParallelJobs?.ToString() ?? "Auto";
+        _excluded = string.Join(Environment.NewLine, config.ExcludedNames);
+    }
+
+    public string RootTitle { get; }
+
+    // Protection
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(RedundancyHint))] private decimal _redundancy;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SeveralFiles), nameof(FilesHint))] private decimal _recoveryFiles;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(FilesHint))] private bool _uniform;
+
+    public bool SeveralFiles => RecoveryFiles > 1;
+
+    public string RedundancyHint
+    {
+        get
+        {
+            var r = (int)Redundancy;
+            return $"{r}% of a 10 GB file is {NodeViewModel.Bytes(10L * 1024 * 1024 * 1024 * r / 100)} of parity, and repairs up to " +
+                   $"{r * 20:N0} damaged blocks of its 2,000. Bitrot damages a few blocks at a time: 2–5% is plenty; " +
+                   "more helps against bad sectors or a damaged stretch of disk.";
+        }
+    }
+
+    public string FilesHint => RecoveryFiles <= 1
+        ? "Each set: one small index file (name.par2) and one recovery file (name.vol00+NN.par2). Fewest files on disk."
+        : Uniform
+            ? $"Each set: the index file and {RecoveryFiles:0} recovery files of equal size."
+            : $"Each set: the index file and {RecoveryFiles:0} recovery files of doubling size (par2's default), so a small repair needs only a small file.";
+
+    // Sets
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsPerSubfolder))] private StrategyChoice _strategy;
+    [ObservableProperty] private decimal _depth;
+    [ObservableProperty] private bool _largeFilesSeparate;
+    [ObservableProperty] private decimal _largeFileMB;
+    [ObservableProperty] private decimal _capGB;
+    [ObservableProperty] private decimal _capFiles;
+
+    public IReadOnlyList<StrategyChoice> Strategies => StrategyChoice.All;
+    public bool IsPerSubfolder => Strategy.Mode == PlanMode.PerSubfolder;
+
+    // Verification
+    [ObservableProperty] private decimal _verifyDays;
+    [ObservableProperty] private StorageMedia _media;
+    [ObservableProperty] private string _parallel;
+
+    public IReadOnlyList<StorageMedia> MediaChoices { get; } = Enum.GetValues<StorageMedia>();
+    public IReadOnlyList<string> ParallelChoices { get; } = ["Auto", "1", "2", "3", "4", "6", "8"];
+
+    // Excluded
+    [ObservableProperty] private string _excluded;
+
+    public RootConfig Result() => _original with
+    {
+        RedundancyPercent = (int)Redundancy,
+        RecoveryFileCount = (int)RecoveryFiles,
+        UniformRecoveryFiles = Uniform,
+        DefaultStrategy = Strategy.Mode,
+        SubfolderDepth = (int)Depth,
+        LargeFilesSeparate = LargeFilesSeparate,
+        PerFileThresholdBytes = (long)(LargeFileMB * MB),
+        FolderSetMaxBytes = (long)(CapGB * GB),
+        FolderSetMaxFiles = (int)CapFiles,
+        VerifyIntervalDays = (int)VerifyDays,
+        Media = Media,
+        ParallelJobs = int.TryParse(Parallel, out var n) ? n : null,
+        ExcludedNames = Excluded.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
+    };
+}

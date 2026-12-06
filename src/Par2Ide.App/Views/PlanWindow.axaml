@@ -3,45 +3,72 @@
         xmlns:vm="using:Par2Ide.App.ViewModels"
         x:Class="Par2Ide.App.Views.PlanWindow"
         x:DataType="vm:PlanViewModel"
-        Title="Create parity" Width="980" Height="620" MinWidth="640" MinHeight="360"
+        Title="Create parity" Width="1000" Height="660" MinWidth="680" MinHeight="400"
         WindowStartupLocation="CenterOwner">
   <DockPanel Margin="20">
     <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,12">
-      <TextBlock Text="Create parity for files without it" FontSize="18" FontWeight="SemiBold" />
-      <TextBlock Text="{Binding SettingsText}" TextWrapping="Wrap" Foreground="#4A525E" FontSize="12.5" />
-      <TextBlock Text="Existing sets are left as they are. Nothing is written until you press Create." Foreground="#4A525E" FontSize="12.5" />
+      <TextBlock Text="Create parity" FontSize="18" FontWeight="SemiBold" />
+      <TextBlock Text="{Binding ScopeText}" Foreground="#4A525E" FontSize="12.5" />
+
+      <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowDefinitions="Auto,Auto" Margin="0,8,0,0">
+        <TextBlock Grid.Column="0" Text="Strategy" VerticalAlignment="Center" Margin="0,0,8,0" />
+        <ComboBox Grid.Column="1" ItemsSource="{Binding Strategies}" SelectedItem="{Binding Strategy}" MinWidth="260" />
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" IsVisible="{Binding IsPerSubfolder}">
+          <TextBlock Text="Depth" VerticalAlignment="Center" />
+          <NumericUpDown Value="{Binding Depth}" Minimum="1" Maximum="9" Increment="1" FormatString="0" Width="110" />
+        </StackPanel>
+        <TextBlock Grid.Column="4" Text="Redundancy" VerticalAlignment="Center" Margin="12,0,8,0" />
+        <NumericUpDown Grid.Column="5" Value="{Binding Redundancy}" Minimum="1" Maximum="100" Increment="1" FormatString="0'%'" Width="120"
+                       ToolTip.Tip="Recovery data as a share of the data. 5% is plenty for bitrot." />
+        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="5" Text="{Binding StrategyHint}" FontSize="12" Foreground="#5F6773"
+                   TextWrapping="Wrap" Margin="0,4,0,0" />
+      </Grid>
+      <CheckBox IsChecked="{Binding LargeFilesSeparate}" IsEnabled="{Binding CanSplitLarge}" Content="{Binding LargeLabel}" />
     </StackPanel>
 
     <Border DockPanel.Dock="Bottom" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Padding="0,12,0,0">
-      <Grid ColumnDefinitions="*,Auto,Auto">
-        <TextBlock Grid.Column="0" Text="{Binding Totals}" VerticalAlignment="Center" FontWeight="SemiBold" />
-        <Button Grid.Column="1" Content="Cancel" Click="CancelClick" Margin="0,0,8,0" />
-        <Button Grid.Column="2" Classes="primary" Content="{Binding CreateLabel}" Click="CreateClick" />
-      </Grid>
+      <StackPanel Spacing="8">
+        <TextBlock Text="{Binding Footnote}" FontSize="12" Foreground="#5F6773" TextWrapping="Wrap" />
+        <Grid ColumnDefinitions="*,Auto,Auto">
+          <TextBlock Grid.Column="0" Text="{Binding Totals}" VerticalAlignment="Center" FontWeight="SemiBold" />
+          <Button Grid.Column="1" Content="Cancel" Click="CancelClick" IsCancel="True" Margin="0,0,8,0" />
+          <Button Grid.Column="2" Classes="primary" Content="{Binding CreateLabel}" IsEnabled="{Binding HasSets}" Click="CreateClick" />
+        </Grid>
+      </StackPanel>
     </Border>
 
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,90,70,90,90,150" Margin="8,0,8,4">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,80,70,90,90,120" Margin="8,0,8,4">
       <TextBlock Grid.Column="0" Text="Set" Classes="label" />
-      <TextBlock Grid.Column="1" Text="Strategy" Classes="label" />
+      <TextBlock Grid.Column="1" Text="Kind" Classes="label" />
       <TextBlock Grid.Column="2" Text="Files" Classes="label" HorizontalAlignment="Right" />
       <TextBlock Grid.Column="3" Text="Data" Classes="label" HorizontalAlignment="Right" />
       <TextBlock Grid.Column="4" Text="Parity" Classes="label" HorizontalAlignment="Right" />
     </Grid>
-    <ScrollViewer>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <ItemsControl ItemsSource="{Binding Rows}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:PlanRowViewModel">
-            <Border BorderBrush="#ECEEF1" BorderThickness="0,0,0,1" Padding="8,6">
-              <Grid ColumnDefinitions="*,90,70,90,90,150">
-                <TextBlock Grid.Column="0" Text="{Binding Par2Path}" Classes="mono" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <Border BorderBrush="#ECEEF1" BorderThickness="0,0,0,1" Padding="8,5">
+              <Grid ColumnDefinitions="*,80,70,90,90,120">
+                <TextBlock Grid.Column="0" Text="{Binding Par2Path}" Classes="mono" FontSize="12.5" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Par2Path}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                   <TextBlock Text="{Binding Strategy}" />
-                  <TextBlock Text="changed" FontSize="11" Foreground="#7A4A00" IsVisible="{Binding Changed}" />
+                  <TextBlock Text="regrouped" FontSize="11" Foreground="#7A4A00" IsVisible="{Binding Changed}" />
                 </StackPanel>
                 <TextBlock Grid.Column="2" Text="{Binding Files}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="3" Text="{Binding Data}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="4" Text="{Binding Parity}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                <Button Grid.Column="5" Content="{Binding Other}" Command="{Binding FlipCommand}" HorizontalAlignment="Right" FontSize="12" Padding="8,3" />
+                <DropDownButton Grid.Column="5" Content="Regroup" HorizontalAlignment="Right" FontSize="12" Padding="8,3"
+                                IsEnabled="{Binding CanSplitPerFile}">
+                  <DropDownButton.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <MenuItem Header="Split per file" Command="{Binding PerFileCommand}" />
+                      <MenuItem Header="Split per folder" Command="{Binding PerFolderCommand}" IsEnabled="{Binding CanSplitPerFolder}" />
+                      <MenuItem Header="Split per subfolder" Command="{Binding PerSubfolderCommand}" IsEnabled="{Binding CanSplitPerFolder}" />
+                    </MenuFlyout>
+                  </DropDownButton.Flyout>
+                </DropDownButton>
               </Grid>
             </Border>
           </DataTemplate>

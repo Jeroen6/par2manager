@@ -30,12 +30,12 @@ public sealed class CreateService(ParideFolder paride, Par2Engine engine)
         {
             ct.ThrowIfCancellationRequested();
             var relay = progress is null ? null : new Relay(set, progress);
-            results.Add(await CreateSetAsync(set, plan.RedundancyPercent, relay, ct));
+            results.Add(await CreateSetAsync(set, plan, relay, ct));
         }
         return results;
     }
 
-    public async Task<CreatedSet> CreateSetAsync(PlannedSet set, int redundancyPercent,
+    public async Task<CreatedSet> CreateSetAsync(PlannedSet set, CreatePlan plan,
         IProgress<Par2Progress>? progress = null, CancellationToken ct = default)
     {
         var par2 = Abs(set.Par2Path);
@@ -56,8 +56,11 @@ public sealed class CreateService(ParideFolder paride, Par2Engine engine)
             Par2Path = par2,
             BasePath = Abs(set.BaseFolder),
             Files = set.Files.Select(f => Abs(f.RelPath)).ToList(),
-            RedundancyPercent = redundancyPercent,
+            RedundancyPercent = plan.RedundancyPercent,
             BlockSize = set.BlockSize,
+            // par2 cannot spread fewer recovery blocks over more files.
+            RecoveryFileCount = Math.Clamp(plan.RecoveryFileCount, 1, Math.Min(31, Math.Max(1, set.RecoveryBlocks))),
+            UniformRecoveryFiles = plan.UniformRecoveryFiles,
             MemoryMB = set.MemoryMB,
         }, progress, ct);
 

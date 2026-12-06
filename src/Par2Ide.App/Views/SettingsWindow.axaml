@@ -1,0 +1,108 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Par2Ide.App.ViewModels"
+        x:Class="Par2Ide.App.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Title="Settings" Width="640" Height="720" MinWidth="520" MinHeight="480"
+        WindowStartupLocation="CenterOwner">
+  <Window.Styles>
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="0,14,0,6" />
+    </Style>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="#5F6773" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Grid.form > TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,12,0" />
+    </Style>
+    <Style Selector="Grid.form > :is(Control)">
+      <Setter Property="Margin" Value="0,3" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel Margin="20">
+    <StackPanel DockPanel.Dock="Top" Spacing="2">
+      <TextBlock Text="Settings" FontSize="18" FontWeight="SemiBold" />
+      <TextBlock Classes="hint" Text="{Binding RootTitle, StringFormat='For {0}. Stored in its .paride folder, so they travel with the disk.'}" />
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,12,0,0">
+      <Button Content="Cancel" IsCancel="True" Click="CancelClick" />
+      <Button Content="Save" Classes="primary" IsDefault="True" Click="SaveClick" />
+    </StackPanel>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
+      <StackPanel>
+        <TextBlock Classes="section" Text="Protection" />
+        <Grid Classes="form" ColumnDefinitions="190,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+          <TextBlock Grid.Row="0" Text="Redundancy" />
+          <NumericUpDown Grid.Row="0" Grid.Column="1" Value="{Binding Redundancy}" Minimum="1" Maximum="100" Increment="1"
+                         FormatString="0'%'" Width="130" HorizontalAlignment="Left" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Classes="hint" Text="{Binding RedundancyHint}" Margin="0,0,0,8" />
+          <TextBlock Grid.Row="2" Text="Recovery files per set" />
+          <NumericUpDown Grid.Row="2" Grid.Column="1" Value="{Binding RecoveryFiles}" Minimum="1" Maximum="31" Increment="1"
+                         FormatString="0" Width="130" HorizontalAlignment="Left" />
+          <TextBlock Grid.Row="3" Text="Recovery file sizes" IsVisible="{Binding SeveralFiles}" />
+          <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="16" IsVisible="{Binding SeveralFiles}">
+            <RadioButton Content="Equal" IsChecked="{Binding Uniform}" GroupName="sizes" />
+            <RadioButton Content="Doubling" IsChecked="{Binding !Uniform}" GroupName="sizes" />
+          </StackPanel>
+          <TextBlock Grid.Row="4" Grid.Column="1" Classes="hint" Text="{Binding FilesHint}" />
+          <TextBlock Grid.Row="5" Grid.Column="1" Classes="hint" Margin="0,6,0,0"
+                     Text="Applies to new sets. Existing sets keep the redundancy they were made with." />
+        </Grid>
+
+        <TextBlock Classes="section" Text="Sets" />
+        <Grid Classes="form" ColumnDefinitions="190,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+          <TextBlock Grid.Row="0" Text="Default strategy" />
+          <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding Strategies}" SelectedItem="{Binding Strategy}" MinWidth="280" />
+          <TextBlock Grid.Row="1" Text="Subfolder depth" IsVisible="{Binding IsPerSubfolder}" />
+          <NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding Depth}" Minimum="1" Maximum="9" Increment="1" FormatString="0"
+                         Width="130" HorizontalAlignment="Left" IsVisible="{Binding IsPerSubfolder}" />
+          <TextBlock Grid.Row="2" Text="Large files" />
+          <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <CheckBox IsChecked="{Binding LargeFilesSeparate}" Content="Own set from" />
+            <NumericUpDown Value="{Binding LargeFileMB}" Minimum="1" Maximum="1048576" Increment="128" FormatString="0" Width="150"
+                           IsEnabled="{Binding LargeFilesSeparate}" />
+            <TextBlock Text="MB" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Grid.Row="3" Text="Largest folder set" />
+          <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <NumericUpDown Value="{Binding CapGB}" Minimum="0.1" Maximum="64" Increment="1" FormatString="0.#" Width="130" />
+            <TextBlock Text="GB or" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding CapFiles}" Minimum="10" Maximum="100000" Increment="1000" FormatString="0" Width="150" />
+            <TextBlock Text="files" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Grid.Row="4" Grid.Column="1" Classes="hint"
+                     Text="PAR2 allows 32,768 blocks per set, so blocks grow with the set: 8 GB gives 256 KB blocks. Larger sets waste space on small files and take longer to verify." />
+        </Grid>
+
+        <TextBlock Classes="section" Text="Verification" />
+        <Grid Classes="form" ColumnDefinitions="190,*" RowDefinitions="Auto,Auto,Auto,Auto">
+          <TextBlock Grid.Row="0" Text="Verify again after" />
+          <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <NumericUpDown Value="{Binding VerifyDays}" Minimum="1" Maximum="3650" Increment="30" FormatString="0" Width="130" />
+            <TextBlock Text="days; older checks show as overdue" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Grid.Row="1" Text="Stored on" />
+          <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding MediaChoices}" SelectedItem="{Binding Media}" MinWidth="130" />
+          <TextBlock Grid.Row="2" Text="Parallel verifies" />
+          <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding ParallelChoices}" SelectedItem="{Binding Parallel}" MinWidth="130" />
+          <TextBlock Grid.Row="3" Grid.Column="1" Classes="hint"
+                     Text="Auto: 2 on an SSD, 1 on a hard disk, network share or unknown medium. Create and repair always run one at a time." />
+        </Grid>
+
+        <TextBlock Classes="section" Text="Never needs parity" />
+        <TextBox Text="{Binding Excluded}" AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="110" MaxHeight="200"
+                 FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" FontSize="12.5" />
+        <TextBlock Classes="hint" Margin="0,6,0,0"
+                   Text="One per line: a name (info.txt), a wildcard (*.nfo), or a path from the root (Videos/*/*.txt). Empty files are always skipped." />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

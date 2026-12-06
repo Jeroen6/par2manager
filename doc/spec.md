@@ -14,7 +14,7 @@ verify or repair on demand.
 | Catalog in `<root>/.paride/` (SQLite + event log) | Scheduled background verification |
 | Tree with health, made and last-checked dates | Headless agent / service on Debian |
 | Create parity per node, or *auto* for everything without parity | Notifications, reports, shell integration |
-| Strategies: per file, per folder (recursive, capped) | Bitrot-versus-edit automatic repair |
+| Strategies: auto, per folder, per subfolder, per file (all capped) | Bitrot-versus-edit automatic repair |
 | Verify and repair a node on demand | Job list: queued, running and finished jobs, cancel one |
 | Concurrency by physical disk / server | Incremental re-index (cache parsed par2 files) |
 
@@ -110,8 +110,9 @@ Edge cases:
   created by Par2 IDE record the real date.
 - *Last checked* is unknown for imported sets (MultiPar keeps no log) until the first verify.
 - Names are bytes in PAR2: decoded as UTF-8 (or from the Unicode packet), else Latin-1, and flagged.
-- Excluded names (default `Thumbs.db`, `desktop.ini`, `.DS_Store`) and empty files never need parity; they are
-  hidden from the tree and never affect a folder's state. par2 skips empty files, so they could never be covered.
+- Excluded patterns (default `Thumbs.db`, `desktop.ini`, `.DS_Store`) and empty files never need parity; they are
+  hidden from the tree and never affect a folder's state. A pattern is a name, a wildcard (`*.nfo`), or with a `/` a
+  path from the root (`Videos/*/*.txt`); case-insensitive. par2 skips empty files, so they could never be covered.
 
 ## Health
 
@@ -160,33 +161,27 @@ below) or **auto for all uncovered**.
 5. **Block size:** per-file sets about 2,000 blocks; folder sets the smallest multiple of 4 bytes (at least 4 KB)
    that keeps the set within the PAR2 block limit.
 
-### Planned: grouping strategies
+### Grouping strategies
 
-Today the plan always starts from the auto rule, and each row only toggles between *one set per file* and *one set
-for all files of this row*. Missing: one set per folder, recursively, without merging folders together. The plan
-gets a strategy choice instead, applied to the clicked node (or the whole root):
+The create preview starts with the root's default strategy (*Settings*) and can switch at once; the context menu's
+*Create parity* submenu opens it with a strategy chosen. Applied to the clicked node, or the whole root:
 
 | Strategy | Sets made below the chosen folder | Typical layout |
 | --- | --- | --- |
-| **Auto** (default) | as now: large files per file, small files merged upward in capped folder sets | mixed content |
+| **Auto** (default) | small files merged upward into as few capped folder sets as possible | mixed content |
 | **Per folder** | one set per folder holding its own files only; subfolders get their own sets, never merged | MultiPar's usual layout; albums, shoots |
-| **Per subfolder** | one set per direct subfolder, covering its whole subtree; loose files in the chosen folder form one more set | `Photos/2019/…`, one set per year or project |
-| **One set** | one set for everything below, multi-folder | a small folder that belongs together |
+| **Per subfolder** | one set per subfolder at the chosen depth, covering its whole subtree; loose files above that depth get a set per folder | `Photos/2019/…`, one set per year; depth 2: `Music/<Artist>/<Album>` |
 | **Per file** | one set per file | videos, disk images |
 
-- **Large files on their own** (≥ 512 MB, checkbox, on by default) applies to every strategy except *Per file*: such
-  files leave their folder group and get a per-file set, as in auto.
-- **The cap still holds** in every strategy: a group over 8 GB or 10,000 files is split into `.partN` sets, in name
-  order (for *Per subfolder* and *One set* first along subfolder boundaries, so a part is a set of whole subfolders
-  where possible).
-- **Depth** for *Per subfolder*: 1 by default (direct subfolders); 2 gives `Music/<Artist>/<Album>` one set per album.
-- **Output** is the same as today: `<Folder>.par2` in the deepest folder that holds all files of the set; a group of
-  one file becomes a per-file set.
-- **Per row** the toggle gains *Split per folder* and *Split per subfolder* next to *Split per file* and *Make one
-  set*, so a single row can be re-planned without changing the whole plan.
-- **Later:** follow the existing layout. When most sibling folders already have a MultiPar per-folder set, offer
-  *Per folder* as the suggestion for the uncovered ones ("matches 14 of 16 neighbours"). Rules per pattern
-  (`*.mkv` per file) belong there too.
+- **Large files on their own** (≥ 512 MB, on by default) applies to every strategy except *Per file*. *Auto* with it
+  off is "one set for everything", as far as the cap allows; a separate *One set* strategy would be identical.
+- **The cap holds in every strategy:** a group over 8 GB or 10,000 files is merged and split the auto way inside it:
+  whole subfolders first, a folder's own files into `.partN` sets only when they alone exceed the cap.
+- A group of one file becomes a per-file set. A file larger than the cap is always a set of its own.
+- **Per row** *Regroup ▸ Split per file / per folder / per subfolder* re-plans that row alone, relative to the
+  deepest folder holding its files; such rows are marked *regrouped*.
+- **Later:** follow the existing layout (suggest *Per folder* when most sibling folders have MultiPar per-folder
+  sets); rules per pattern (`*.mkv` per file).
 
 The cap exists because PAR2 allows at most 32,768 source blocks per set, so block size grows with set size:
 
@@ -201,7 +196,12 @@ Rules:
 - A per-folder set covers only uncovered files, so sets never overlap. If `<Folder>.par2` exists, the new set gets a
   date suffix: `<Folder>.2026-12-05.par2`.
 - Skipped: `.paride`, `*.par2`, excluded names.
-- Defaults in `root.json`: redundancy 10%, thresholds 512 MB / 8 GB / 10,000 files, verify interval 90 days.
+- Defaults in `root.json`, all editable in *Settings*: redundancy 5%, one recovery file per set, strategy auto,
+  thresholds 512 MB / 8 GB / 10,000 files, verify interval 90 days.
+- **Redundancy 5%:** bitrot damages a few blocks at a time; 5% of a 2,000-block per-file set is 100 recovery blocks.
+  More only pays against larger damage (bad sectors, a damaged stretch of disk).
+- **Recovery files:** `-n` per set (1–31, default 1: an index file plus one `.vol` file, the fewest files on disk),
+  equal (`-u`) or doubling sizes. Clamped to the set's recovery block count.
 - Large per-file sets use 2,000–4,000 source blocks, not the maximum (see Memory and I/O).
 - The plan is checked again before writing: a file that disappeared or changed size since planning stops that set.
 - File lists go to the engine on stdin, so a set may hold any number of files.

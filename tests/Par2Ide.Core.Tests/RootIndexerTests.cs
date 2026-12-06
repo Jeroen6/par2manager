@@ -57,6 +57,18 @@ public sealed class RootIndexerTests
     }
 
     [TestMethod]
+    [DataRow("info.txt", "Videos/Show/info.txt", true)]
+    [DataRow("INFO.TXT", "Videos/Show/info.txt", true)]
+    [DataRow("*.nfo", "a/b/release.nfo", true)]
+    [DataRow("*.nfo", "a/b/release.nfo.mkv", false)]
+    [DataRow("Videos/*.txt", "Videos/readme.txt", true)]
+    [DataRow("Videos/*/*.txt", "Videos/Show/info.txt", true)]
+    [DataRow("Videos/*.txt", "Music/readme.txt", false)]
+    [DataRow("Thumbs.db", "Thumbs.db.bak", false)]
+    public void Exclusion_patterns(string pattern, string rel, bool excluded) =>
+        Assert.AreEqual(excluded, RootIndexer.ExclusionMatcher([pattern])(rel));
+
+    [TestMethod]
     public void Groups_index_and_volume_files_into_one_set()
     {
         var set = SetByIndexFile("video/movie.bin.par2");

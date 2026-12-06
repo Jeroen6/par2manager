@@ -41,10 +41,10 @@ public static class RootIndexer
             else files[f.RelPath] = f;
         }
 
-        var excludedNames = new HashSet<string>(options.ExcludedFileNames, StringComparer.OrdinalIgnoreCase);
+        var isExcluded = ExclusionMatcher(options.ExcludedFileNames);
         // Empty files are excluded too: par2 skips them, so they could never get parity, and they hold no bytes to rot.
         var excluded = new HashSet<string>(
-            files.Values.Where(f => f.Size == 0 || excludedNames.Contains(FileName(f.RelPath)) || IsKeptOriginal(f.RelPath))
+            files.Values.Where(f => f.Size == 0 || isExcluded(f.RelPath) || IsKeptOriginal(f.RelPath))
                 .Select(f => f.RelPath), options.PathComparer);
 
         // Read every par2 file and group by recovery set ID.
@@ -92,6 +92,32 @@ public static class RootIndexer
     }
 
     /// <summary>Damaged originals kept by a repair: "&lt;name&gt;.damaged" or "&lt;name&gt;.damaged-2".</summary>
+    /// <summary>
+    /// Exclusion patterns: a plain name or a wildcard (* and ?) matches the file name; a pattern with '/' matches the
+    /// path relative to the root. Case-insensitive.
+    /// </summary>
+    public static Func<string, bool> ExclusionMatcher(IEnumerable<string> patterns)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var nameWild = new List<string>();
+        var pathWild = new List<string>();
+        foreach (var raw in patterns)
+        {
+            var p = raw.Trim().Replace('\\', '/').TrimStart('/');
+            if (p.Length == 0) continue;
+            if (p.Contains('/')) pathWild.Add(p);
+            else if (p.IndexOfAny(['*', '?']) >= 0) nameWild.Add(p);
+            else names.Add(p);
+        }
+        return rel =>
+        {
+            var name = FileName(rel);
+            return names.Contains(name)
+                || nameWild.Any(w => FileSystemName.MatchesSimpleExpression(w, name, ignoreCase: true))
+                || pathWild.Any(w => FileSystemName.MatchesSimpleExpression(w, rel, ignoreCase: true));
+        };
+    }
+
     internal static bool IsKeptOriginal(string rel)
     {
         int i = rel.LastIndexOf(".damaged", StringComparison.Ordinal);

@@ -29,8 +29,8 @@ public sealed partial class MainWindow : Window
             vm.PickFolder = PickFolder;
             vm.Confirm = (title, text) => Dialogs.ConfirmAsync(this, title, text);
             vm.ShowRepair = repair => new RepairWindow { DataContext = repair }.ShowDialog<RepairChoice?>(this);
-            vm.ConfirmPlan = (plan, planner) =>
-                new PlanWindow { DataContext = new PlanViewModel(plan, planner, vm.Media.ToString()) }.ShowDialog<Core.Planning.CreatePlan?>(this);
+            vm.ConfirmPlan = plan => new PlanWindow { DataContext = plan }.ShowDialog<Core.Planning.CreatePlan?>(this);
+            vm.ShowSettings = settings => new SettingsWindow { DataContext = settings }.ShowDialog<Core.Catalog.RootConfig?>(this);
         };
     }
 

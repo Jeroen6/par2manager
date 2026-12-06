@@ -26,4 +26,7 @@
 | 22 | Tree context menu with disabled (not hidden) items | Actions on any node without selecting and looking for the detail pane; disabled items show what exists |
 | 23 | Empty files are excluded like `Thumbs.db` | par2 skips them, so they stayed *no parity* forever and turned every parent folder grey |
 | 24 | Engine runs at idle CPU priority | Creating or verifying parity must not make the computer sluggish; it still gets idle cores |
-| 25 | Planned: five grouping strategies (auto, per folder, per subfolder, one set, per file), cap applies to all | Per-folder-recursive without merging was missing; existing disks use all these layouts |
+| 25 | Four grouping strategies (auto, per folder, per subfolder with depth, per file), cap applies to all | Per-folder-recursive without merging was missing; *one set* equals auto without the large-file split |
+| 26 | Default redundancy 5%, one recovery file per set | Bitrot damages a few blocks; 10% doubled the parity for no gain. One `.vol` file keeps folders tidy |
+| 27 | Settings per root in `root.json`, edited in a Settings window | They describe the disk and must travel with it |
+| 28 | Exclusions accept wildcards and root-relative paths | Release notes (`info.txt`, `*.nfo`) should not turn folders grey |

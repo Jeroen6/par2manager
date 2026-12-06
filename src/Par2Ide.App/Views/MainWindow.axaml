@@ -17,6 +17,7 @@
         <TextBlock Grid.Column="2" Text="{Binding RootTitle}" VerticalAlignment="Center" Margin="12,0"
                    TextTrimming="CharacterEllipsis" Foreground="#3D4450" />
         <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
+          <Button Content="Settings" Command="{Binding OpenSettingsCommand}" IsEnabled="{Binding CanAct}" />
           <Button Content="Re-index" Command="{Binding ReindexCommand}" IsEnabled="{Binding CanAct}" />
           <Button Content="Verify all" Command="{Binding VerifyAllCommand}" IsEnabled="{Binding CanAct}" />
           <Button Classes="primary" Content="Protect all unprotected" Command="{Binding ProtectAllCommand}" IsEnabled="{Binding CanAct}" />
@@ -93,7 +94,12 @@
             <ContextMenu>
               <MenuItem Header="Verify" Command="{Binding VerifySelectedCommand}" IsEnabled="{Binding MenuCanVerify}" />
               <MenuItem Header="Repair…" Command="{Binding RepairSelectedCommand}" IsEnabled="{Binding MenuCanRepair}" />
-              <MenuItem Header="Create parity…" Command="{Binding CreateSelectedCommand}" IsEnabled="{Binding MenuCanCreate}" />
+              <MenuItem Header="Create parity" IsEnabled="{Binding MenuCanCreate}">
+                <MenuItem Header="Auto: merge folders up to the cap…" Command="{Binding CreateWithCommand}" CommandParameter="Auto" />
+                <MenuItem Header="Per folder…" Command="{Binding CreateWithCommand}" CommandParameter="PerFolder" />
+                <MenuItem Header="Per subfolder…" Command="{Binding CreateWithCommand}" CommandParameter="PerSubfolder" />
+                <MenuItem Header="Per file…" Command="{Binding CreateWithCommand}" CommandParameter="PerFile" />
+              </MenuItem>
               <Separator />
               <MenuItem Header="Expand all below" Command="{Binding ExpandAllCommand}" />
               <MenuItem Header="Collapse all below" Command="{Binding CollapseAllCommand}" />

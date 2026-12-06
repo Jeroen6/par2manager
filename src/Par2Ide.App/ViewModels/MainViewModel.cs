@@ -48,7 +48,10 @@ public sealed partial class MainViewModel : ObservableObject
     public bool CanAct => HasRoot && !IsBusy;
 
     /// <summary>Set by the window: shows the plan and returns the confirmed plan, or null.</summary>
-    public Func<CreatePlan, CreatePlanner, Task<CreatePlan?>>? ConfirmPlan { get; set; }
+    public Func<PlanViewModel, Task<CreatePlan?>>? ConfirmPlan { get; set; }
+
+    /// <summary>Shows the settings of the open root; null when cancelled.</summary>
+    public Func<SettingsViewModel, Task<RootConfig?>>? ShowSettings { get; set; }
 
     /// <summary>Set by the window: asks a yes/no question.</summary>
     public Func<string, string, Task<bool>>? Confirm { get; set; }
@@ -169,6 +172,27 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private Task CreateSelected() => Selected is { CanCreate: true } n ? CreateParity(n.RelPath) : Task.CompletedTask;
 
+    /// <summary>Context menu: Create parity ▸ a strategy (Auto, PerFolder, PerSubfolder, PerFile).</summary>
+    [RelayCommand]
+    private Task CreateWith(string mode) =>
+        Selected is { CanCreate: true } n && Enum.TryParse<PlanMode>(mode, out var m) ? CreateParity(n.RelPath, m) : Task.CompletedTask;
+
+    [RelayCommand]
+    private async Task OpenSettings()
+    {
+        if (_paride is null || ShowSettings is null || IsBusy) return;
+        var before = _paride.Config;
+        if (await ShowSettings(new SettingsViewModel(before, RootTitle)) is not { } after) return;
+        _paride.UpdateConfig(after);
+        Media = after.Media;
+        Parallel = after.ParallelJobs?.ToString() ?? "Auto";
+        if (!after.ExcludedNames.SequenceEqual(before.ExcludedNames, StringComparer.Ordinal))
+            await Run("Indexing", ReindexCore); // other files need parity now
+        else
+            RebuildTree(); // the verify interval decides what is overdue
+        Status = "Settings saved.";
+    }
+
     [RelayCommand]
     private void ExpandAll() => SetExpanded(Selected, true);
 
@@ -250,15 +274,22 @@ public sealed partial class MainViewModel : ObservableObject
         Status = ok == sets.Count ? $"Repaired {ok} set(s)." : $"Repaired {ok} of {sets.Count} set(s); see the log for the rest.";
     });
 
-    private Task CreateParity(string relPath) => WithEngine("Planning", async (engine, ct) =>
+    private Task CreateParity(string relPath, PlanMode? mode = null) => WithEngine("Planning", async (engine, ct) =>
     {
-        var planner = new CreatePlanner(_paride!.Config, rel => File.Exists(Path.Combine(_paride.RootPath, rel)));
-        var plan = planner.Plan(_index!, relPath);
-        if (plan.Sets.Count == 0) { Status = "Every file here already has parity."; return; }
+        var config = _paride!.Config;
+        var options = PlanOptions.From(config);
+        if (mode is { } m) options = options with { Mode = m };
+        bool Exists(string rel) => File.Exists(Path.Combine(_paride.RootPath, rel));
+        if (!_index!.Uncovered.Any(f => relPath.Length == 0 || f.RelPath == relPath || f.RelPath.StartsWith(relPath + "/", StringComparison.Ordinal)))
+        {
+            Status = "Every file here already has parity.";
+            return;
+        }
+        CreatePlan? plan = new CreatePlanner(config, Exists).Plan(_index, relPath, options);
         if (ConfirmPlan is not null)
         {
             IsBusy = false; // the dialog is interactive
-            plan = await ConfirmPlan(plan, planner);
+            plan = await ConfirmPlan(new PlanViewModel(_index, relPath, config, Exists, options, Media.ToString()));
             IsBusy = true;
             if (plan is null) { Status = "Create cancelled."; return; }
         }
@@ -274,7 +305,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var label = $"Creating {i + 1} of {plan.Sets.Count}: {plan.Sets[i].Par2Path}";
             Status = label;
-            if (!(await service.CreateSetAsync(plan.Sets[i], plan.RedundancyPercent, ProgressFor(label), ct)).Success) failed++;
+            if (!(await service.CreateSetAsync(plan.Sets[i], plan, ProgressFor(label), ct)).Success) failed++;
         }
         await ReindexCore(ct);
         Status = failed == 0 ? $"Created {plan.Sets.Count} set(s). Verify them to mark them intact." : $"{failed} of {plan.Sets.Count} set(s) failed.";

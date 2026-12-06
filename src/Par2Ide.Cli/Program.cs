@@ -15,8 +15,10 @@ internal static class Program
           par2ide index <root> [--sets] [--files]   index the root, store it in <root>/.paride, show the tree
           par2ide verify <root> [path]               verify every set covering path (default: whole root)
           par2ide repair <root> [path]               repair damaged sets covering path
-          par2ide plan <root> [path] [--per-file|--per-folder]          show the sets create would write
-          par2ide create <root> [path] [--per-file|--per-folder] [--yes] create parity for files without it
+          par2ide plan <root> [path] [strategy]          show the sets create would write
+          par2ide create <root> [path] [strategy] [--yes] create parity for files without it
+            strategy: --auto | --per-folder | --per-subfolder[=depth] | --per-file, and --one-set (no large-file split);
+            default: the root's setting
           par2ide config <root> [--media hdd|ssd|network|unknown] [--verify-days N]
         """;
 
@@ -153,11 +155,20 @@ internal static class Program
     private static async Task<int> Create(string root, string[] opts, bool execute)
     {
         var path = opts.FirstOrDefault(o => !o.StartsWith("--", StringComparison.Ordinal)) ?? "";
-        var mode = opts.Contains("--per-file") ? PlanMode.PerFile : opts.Contains("--per-folder") ? PlanMode.PerFolder : PlanMode.Auto;
         using var paride = ParideFolder.Open(root, Factory());
+        var options = PlanOptions.From(paride.Config);
+        foreach (var o in opts)
+        {
+            if (o == "--auto") options = options with { Mode = PlanMode.Auto };
+            else if (o == "--per-file") options = options with { Mode = PlanMode.PerFile };
+            else if (o == "--per-folder") options = options with { Mode = PlanMode.PerFolder };
+            else if (o.StartsWith("--per-subfolder", StringComparison.Ordinal))
+                options = options with { Mode = PlanMode.PerSubfolder, Depth = o.Contains('=') ? int.Parse(o[(o.IndexOf('=') + 1)..]) : options.Depth };
+            else if (o == "--one-set") options = options with { Mode = PlanMode.Auto, LargeFilesSeparate = false };
+        }
         var index = paride.Index();
         var planner = new CreatePlanner(paride.Config, rel => File.Exists(Path.Combine(paride.RootPath, rel)));
-        var plan = planner.Plan(index, RelPath(root, path), mode);
+        var plan = planner.Plan(index, RelPath(root, path), options);
         if (plan.Sets.Count == 0)
         {
             Console.WriteLine("Every file already has parity.");
@@ -193,7 +204,7 @@ internal static class Program
         {
             n++;
             var progress = new ConsoleProgress($"[{n}/{plan.Sets.Count}] {s.Par2Path}");
-            var created = await service.CreateSetAsync(s, plan.RedundancyPercent, progress);
+            var created = await service.CreateSetAsync(s, plan, progress);
             progress.Clear();
             if (created.Success) Console.WriteLine($"✓ {s.Par2Path}  ({created.Engine.Duration.TotalSeconds:0.0} s)");
             else

@@ -65,18 +65,24 @@ cancel per job. For now the status bar shows one combined line.
 
 ## Create parity: plan preview
 
-Opened from *Protect all unprotected* or *Create parity…* on a node.
+Opened from *Protect all unprotected*, from the detail pane, or from the context menu's *Create parity ▸ Auto /
+Per folder / Per subfolder / Per file*.
 
-- Settings: strategy (*Auto*, *Per folder*, *Per subfolder* with depth, *One set*, *Per file*; see spec, Grouping
-  strategies), *Large files on their own* with its threshold (512 MB), folder-set cap (8 GB · 10,000 files),
-  redundancy (10%), memory per job. Changing a setting re-plans at once.
-- The context menu's *Create parity* becomes a submenu with the strategies, opening the plan with that strategy
-  chosen.
-- One row per planned set: folder, files, data size, a *File / Folder* toggle (marked *changed from auto* when
-  flipped), the par2 files to write, parity size.
-- Totals: number of sets, data read, parity written, free space afterwards (with a warning when it does not fit),
-  medium and queue ("USB hard disk · 1 job at a time"), estimated time.
-- Actions: *Cancel*, *Create N sets*.
+- Top: *Strategy* (with a one-line explanation), *Depth* for per subfolder, *Redundancy* (from Settings, changeable
+  for this plan), *Files of 512 MB or more get a set of their own*. Every change re-plans at once.
+- One row per planned set: par2 file, kind (*File*, *Folder*, *Folders* for a multi-folder set), files, data, parity,
+  and *Regroup ▸ Split per file / per folder / per subfolder*; regrouped rows are marked.
+- Footer: cap and recovery files from Settings; totals (sets, files, data, parity at N%); *Cancel*, *Create N sets*.
+- Free space is checked when *Create* is pressed ("not enough free space: N short").
+
+## Settings
+
+Header button *Settings*. Per root, stored in `.paride/root.json` so they travel with the disk.
+
+- **Protection:** redundancy (with what it means for a 10 GB file), recovery files per set, equal or doubling sizes.
+- **Sets:** default strategy and depth, large files on their own from N MB, largest folder set (GB, files).
+- **Verification:** verify again after N days, medium, parallel verifies.
+- **Never needs parity:** exclusion patterns, one per line. Saving re-indexes when they changed.
 
 ## Repair
 
