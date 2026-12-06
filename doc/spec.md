@@ -222,6 +222,8 @@ in parallel.**
   scattered over the whole set, which is very slow on a hard disk.
 - **Per-file sets:** about 2,000 source blocks (the turbo default) instead of up to 32,768. Fewer recovery blocks means larger reads at
   the same memory, and hundreds of recovery blocks are still plenty for bitrot.
+- **Low priority.** Every engine process runs at idle CPU priority ("Low" in Task Manager, nice 19 on Linux). It
+  uses all cores but gives way to anything the user does. Disk I/O priority is not lowered yet.
 - par2cmdline-turbo buffers differently from par2cmdline; throughput on a USB hard disk is to be measured for several
   `-m` values and block counts.
 

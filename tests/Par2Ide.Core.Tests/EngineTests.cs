@@ -195,3 +195,25 @@ public sealed class Par2EngineTests
         public void Report(Par2Progress value) { lock (sink) sink.Add(value); }
     }
 }
+
+[TestClass]
+public sealed class Par2EnginePriorityTests
+{
+    [TestMethod]
+    public async Task Engine_processes_run_at_low_priority()
+    {
+        if (OperatingSystem.IsWindows()) Assert.Inconclusive("Checked through nice on Linux; Windows uses the same API.");
+        // A stand-in engine that reports its own nice value once the priority has been applied.
+        var dir = Directory.CreateTempSubdirectory("paride-nice-").FullName;
+        try
+        {
+            var script = Path.Combine(dir, "par2");
+            File.WriteAllText(script, "#!/bin/sh\nsleep 0.3\nps -o ni= -p $$\n");
+            File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+            Assert.AreEqual("19", await new Par2Engine(script).VersionAsync());
+            Assert.AreEqual("0", await new Par2Engine(script) { Priority = System.Diagnostics.ProcessPriorityClass.Normal }.VersionAsync());
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+}

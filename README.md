@@ -14,6 +14,7 @@ Spec: (link removed)
 | `tests/Par2Ide.Core.Tests` | MSTest. Integration tests build a small fixture root (< 1 MB) with par2. |
 | `tests/Par2Ide.Catalog.Sqlite.Tests` | SQLite store and recovery tests. |
 | `tests/fixtures/make-fixtures.sh` | Same fixture root from bash, for manual runs. |
+| `tools/make-demo.cs` | Builds a demo root for trying the app (see below). |
 
 ## Build and test
 
@@ -35,6 +36,17 @@ Run it by hand with `tools/build-par2.ps1` (Windows) or `tools/build-par2.sh` (L
 
 Integration tests look for the engine in `PAR2_EXE`, then `tools/par2/<platform>/`, then `PATH`; without one they are
 reported inconclusive. `-p:SkipPar2Build=true` skips the engine build.
+
+## Demo root
+
+```
+dotnet run tools/make-demo.cs                     # <temp>/par2ide-demo
+dotnet run tools/make-demo.cs -- D:\demo --force  # elsewhere, replacing an earlier demo
+```
+
+About 20 MB, a few seconds: every health state (damaged repairable and not, gone, changed, overdue, never verified,
+intact, no parity), per-file, folder and multi-folder sets, non-ASCII names, excluded files and ~300 small
+unprotected files for the planner. Verify history is backdated so the tree shows a spread of dates.
 
 Without NuGet access, `dotnet build src/Par2Ide.Cli -p:NoSqlite=true` builds the CLI with an in-memory catalog.
 

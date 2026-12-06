@@ -25,3 +25,4 @@
 | 21 | Verify runs in parallel per root: 2 on SSD, 1 otherwise, overridable (`parallelJobs`) | Verify only reads; SSDs gain from a second reader, hard disks only seek more. Create and repair stay one at a time |
 | 22 | Tree context menu with disabled (not hidden) items | Actions on any node without selecting and looking for the detail pane; disabled items show what exists |
 | 23 | Empty files are excluded like `Thumbs.db` | par2 skips them, so they stayed *no parity* forever and turned every parent folder grey |
+| 24 | Engine runs at idle CPU priority | Creating or verifying parity must not make the computer sluggish; it still gets idle cores |

@@ -13,6 +13,13 @@ public sealed class Par2Engine(string executablePath)
 {
     public string ExecutablePath { get; } = executablePath;
 
+    /// <summary>
+    /// CPU priority of every engine process. Default <see cref="ProcessPriorityClass.Idle"/> ("Low" in Task Manager,
+    /// nice 19 on Linux): parity work uses all cores, so it must give way to whatever the user is doing. It still gets
+    /// the whole CPU when nothing else wants it.
+    /// </summary>
+    public ProcessPriorityClass Priority { get; init; } = ProcessPriorityClass.Idle;
+
     /// <summary>Folder name of the current platform as used by tools/build-par2.*: win-x64, linux-arm64, ...</summary>
     public static string PlatformFolder
     {
@@ -158,6 +165,7 @@ public sealed class Par2Engine(string executablePath)
         }
 
         process.Start();
+        SetPriority(process);
         using var reg = ct.Register(() =>
         {
             try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
@@ -175,6 +183,18 @@ public sealed class Par2Engine(string executablePath)
         await process.WaitForExitAsync(CancellationToken.None);
         ct.ThrowIfCancellationRequested();
         return (process.ExitCode, all.ToString());
+    }
+
+    /// <summary>
+    /// Set right after start; the engine's threads inherit it. A process that already exited, or a platform that
+    /// refuses (raising priority needs rights, lowering never does), just runs at normal priority.
+    /// </summary>
+    private void SetPriority(Process process)
+    {
+        if (Priority == ProcessPriorityClass.Normal) return;
+        try { process.PriorityClass = Priority; }
+        catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { }
     }
 
     private static async Task Pump(StreamReader reader, Action<string> onLine)
