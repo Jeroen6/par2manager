@@ -39,14 +39,37 @@ reported inconclusive. `-p:SkipPar2Build=true` skips the engine build.
 
 ## Demo root
 
+`tools/make-demo.cs` builds a small root (about 20 MB, 2–3 seconds) for trying the app. It needs the .NET 10 SDK and
+the built engine (`tools/build-par2.*`, or `PAR2_EXE`). Run it from the repository folder:
+
 ```
-dotnet run tools/make-demo.cs                     # <temp>/par2ide-demo
-dotnet run tools/make-demo.cs -- D:\demo --force  # elsewhere, replacing an earlier demo
+dotnet run tools/make-demo.cs                       # into <temp>/par2ide-demo (%TEMP% on Windows, /tmp on Linux)
+dotnet run tools/make-demo.cs -- D:\demo            # into another folder
+dotnet run tools/make-demo.cs -- --force            # rebuild: resets damage, deletions and verify history
+dotnet run tools/make-demo.cs -- D:\demo --force    # both
 ```
 
-About 20 MB, a few seconds: every health state (damaged repairable and not, gone, changed, overdue, never verified,
-intact, no parity), per-file, folder and multi-folder sets, non-ASCII names, excluded files and ~300 small
-unprotected files for the planner. Verify history is backdated so the tree shows a spread of dates.
+The `--` separates the script's arguments from dotnet's. The first run takes longer while dotnet compiles the script.
+Then open the folder in the app, or `dotnet run --project src/Par2Ide.Cli -- index <folder>`.
+
+The script only replaces a folder that holds its hidden marker file (`.par2ide-demo`), so `--force` cannot wipe
+anything else; an existing folder without the marker is refused. Rebuild with `--force` after trying repair or
+*Protect all unprotected* on it.
+
+| Folder | Shows |
+| --- | --- |
+| `Photos/2016` | damaged, not repairable (more bad blocks than recovery blocks) |
+| `Photos/2017` | damaged, repairable |
+| `Photos/2018` | intact, checked 3 weeks ago |
+| `Photos/2019` | verify overdue, checked 7 months ago |
+| `Music` | never verified; one set over two album folders, non-ASCII names |
+| `Videos` | per-file sets: one intact, one changed after its parity was made |
+| `Documents` | one file gone, one new file without parity |
+| `Disk images` | no parity |
+| `Projects` | ~300 small files without parity, for the create planner |
+
+`Thumbs.db`, `desktop.ini` and empty files are included to show they are ignored. Verify dates in the past come
+from a real verify that passed; only the recorded date is set back.
 
 Without NuGet access, `dotnet build src/Par2Ide.Cli -p:NoSqlite=true` builds the CLI with an in-memory catalog.
 
