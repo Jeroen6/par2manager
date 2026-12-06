@@ -42,8 +42,10 @@ public static class RootIndexer
         }
 
         var excludedNames = new HashSet<string>(options.ExcludedFileNames, StringComparer.OrdinalIgnoreCase);
+        // Empty files are excluded too: par2 skips them, so they could never get parity, and they hold no bytes to rot.
         var excluded = new HashSet<string>(
-            files.Keys.Where(k => excludedNames.Contains(FileName(k)) || IsKeptOriginal(k)), options.PathComparer);
+            files.Values.Where(f => f.Size == 0 || excludedNames.Contains(FileName(f.RelPath)) || IsKeptOriginal(f.RelPath))
+                .Select(f => f.RelPath), options.PathComparer);
 
         // Read every par2 file and group by recovery set ID.
         var groups = new Dictionary<Par2Id, List<(FsFile File, Par2FileContents Contents)>>();

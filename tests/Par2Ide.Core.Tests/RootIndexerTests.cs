@@ -36,6 +36,27 @@ public sealed class RootIndexerTests
         Assert.AreEqual(expected, SetByIndexFile(indexFile).Strategy);
 
     [TestMethod]
+    public void Empty_files_are_excluded_and_do_not_count_against_the_folder()
+    {
+        var root = Directory.CreateTempSubdirectory("paride-empty-").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "a"));
+            File.WriteAllBytes(Path.Combine(root, "a", "empty.txt"), []);
+            File.WriteAllBytes(Path.Combine(root, "a", "Thumbs.db"), [1, 2, 3]);
+            var index = RootIndexer.Index(root);
+            var tree = CoverageTree.Build(index);
+
+            Assert.IsTrue(index.Excluded.Contains("a/empty.txt"));
+            Assert.AreEqual(0, tree.FileCount);
+            Assert.AreEqual(0, tree.NoParityCount);
+            Assert.IsFalse(tree.HasData);
+            Assert.IsFalse(index.Uncovered.Any());
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [TestMethod]
     public void Groups_index_and_volume_files_into_one_set()
     {
         var set = SetByIndexFile("video/movie.bin.par2");

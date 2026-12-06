@@ -69,6 +69,20 @@ Rules:
   compared by the platform's rules.
 - **Visibility.** `.paride` is hidden on Windows and never indexed.
 
+### Planned: catalog outside the root
+
+Some roots should stay untouched (a shared disk, a share other people use, a disk that is mirrored elsewhere). A
+root can then keep its catalog in app data instead of `.paride`. This is the read-only fallback made a choice.
+
+- **Choice:** asked when a root is opened for the first time (*In the root (travels with the disk)* / *On this
+  computer only*), changeable later; moving copies the four files and removes the old folder.
+- **Remembered** in the app settings, not in the root (the root must stay clean). Key: the volume's ID plus the path
+  inside the volume, not the drive letter, so a USB disk on another letter is still recognised (Windows: volume GUID
+  or serial; Linux: file-system UUID from `/dev/disk/by-uuid`; network: normalised server + share).
+- **Costs:** the history does not travel with the disk; a second computer starts without verify history. *Export
+  catalog* / *Import catalog* (the event log is enough) covers moving it by hand.
+- Par2 files are still written next to the data; only the catalog moves.
+
 ## Indexing
 
 Indexing reads only the par2 files and the directory listing, never the protected data. Layout does not matter:
@@ -96,7 +110,8 @@ Edge cases:
   created by Par2 IDE record the real date.
 - *Last checked* is unknown for imported sets (MultiPar keeps no log) until the first verify.
 - Names are bytes in PAR2: decoded as UTF-8 (or from the Unicode packet), else Latin-1, and flagged.
-- Excluded names (default `Thumbs.db`, `desktop.ini`, `.DS_Store`) never need parity.
+- Excluded names (default `Thumbs.db`, `desktop.ini`, `.DS_Store`) and empty files never need parity; they are
+  hidden from the tree and never affect a folder's state. par2 skips empty files, so they could never be covered.
 
 ## Health
 
@@ -224,6 +239,7 @@ in parallel.**
 
 ## Open questions
 
+- Catalog outside the root: should the choice also be a global default ("never write `.paride`")?
 - Network shares: is one writer at a time acceptable (Windows and Debian never indexing the same share at once)?
 - Default thresholds (512 MB per file, 8 GB / 10,000 files per set): tune against a real disk's file-size
   distribution.
