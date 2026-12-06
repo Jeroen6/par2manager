@@ -34,12 +34,12 @@ public sealed class StrategyDiagram : Control
 
     /// <summary>
     /// The example tree, sized from the root's Auto limits so each rule shows: file1 is just over the merge target
-    /// (a set of its own), file2 is over the per-file limit (a set per file), the subfolders are small (packed).
+    /// (a set of its own), file2 is over the large-file limit (a set of its own), the subfolders are small (packed).
     /// </summary>
     private static (string Path, long Size)[] Example(RootConfig c) =>
     [
         ("folder1/file1", c.MergeTargetBytes + c.MergeTargetBytes / 4),
-        ("folder2/file2", c.PerFileFolderBytes + c.PerFileFolderBytes / 4),
+        ("folder2/file2", c.LargeFileBytes + c.LargeFileBytes / 4),
         ("folder2/folder2.1/file2.1.a", c.MergeTargetBytes / 10),
         ("folder2/folder2.1/file2.1.b", c.MergeTargetBytes / 10),
         ("folder2/folder2.2/file2.2.a", c.MergeTargetBytes / 10),

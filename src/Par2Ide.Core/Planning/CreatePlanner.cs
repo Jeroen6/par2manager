@@ -284,9 +284,10 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
     }
 
     /// <summary>
-    /// The Auto rule for <paramref name="files"/> (all at or below <paramref name="top"/>): small folders are packed
-    /// together until a set reaches the merge target (512 MB); a folder at or over it is a set of its own, with its
-    /// small subfolders; a folder whose own files exceed the per-file limit (16 GB) gets a set per file.
+    /// The Auto rule for <paramref name="files"/> (all at or below <paramref name="top"/>): a file of 16 GB or more is
+    /// a set of its own; a folder whose own files exceed 200 GB gets a set per file; otherwise small folders are packed
+    /// together until a set reaches the merge target (512 MB), and a folder at or over it is a set of its own, with
+    /// its small subfolders.
     /// </summary>
     private void Merge(string top, IEnumerable<FsFile> files, List<Group> groups)
     {
@@ -307,18 +308,22 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
             if (Collect(child, closed) is { Files.Count: > 0 } open) items.Add(open);
 
         var own = folder.Files.OrderBy(f => f.RelPath, StringComparer.Ordinal).ToList();
+        void Alone(FsFile f)
+        {
+            var single = new Group(folder.Path) { Bytes = f.Size };
+            single.Files.Add(f);
+            closed.Add(single);
+        }
         if (own.Sum(f => f.Size) > config.PerFileFolderBytes)
         {
             // Too heavy for one set (a season of REMUX episodes): a set per file.
-            foreach (var f in own)
-            {
-                var single = new Group(folder.Path) { Bytes = f.Size };
-                single.Files.Add(f);
-                closed.Add(single);
-            }
+            foreach (var f in own) Alone(f);
         }
         else
         {
+            // A large file gets a set of its own; the rest of the folder stays together.
+            foreach (var f in own.Where(f => f.Size >= config.LargeFileBytes)) Alone(f);
+            own = own.Where(f => f.Size < config.LargeFileBytes).ToList();
             foreach (var chunk in own.Chunk(maxFiles))
             {
                 var g = new Group(folder.Path) { Bytes = chunk.Sum(f => f.Size) };

@@ -88,7 +88,7 @@ Header button *Settings*. Per root, stored in `.paride/root.json` so they travel
 
 - **Protection:** redundancy, blocks per file set, recovery files per set, equal or doubling sizes; a line computes
   what they mean for a 10 GB file (block size, recovery blocks, parity size including checksums).
-- **Sets:** default strategy and depth; Auto's merge target (MB), per-file limit (GB) and files per set; with the
+- **Sets:** default strategy and depth; Auto's merge target (MB), large-file size and folder limit (GB) and files per set; with the
   strategy diagram.
 - **Folder rules:** strategies remembered per folder, with *Remove*.
 - **Verification:** verify again after N days, medium, parallel verifies.

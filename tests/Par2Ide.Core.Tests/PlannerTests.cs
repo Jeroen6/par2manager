@@ -89,15 +89,26 @@ public sealed class CreatePlannerTests
     }
 
     [TestMethod]
-    public void Auto_gives_a_folder_over_the_per_file_limit_a_set_per_file()
+    public void Auto_gives_a_large_file_its_own_set_and_keeps_the_rest_of_the_folder_together()
     {
         var plan = Planner().Plan(Index(
+            ("Movies/Dune/Dune.REMUX.mkv", 60 * GB), ("Movies/Dune/en.srt", 90 * KB), ("Movies/Dune/poster.jpg", 2 * MB),
+            ("Movies/Dune/Extras/trailer.mkv", 300 * MB)));
+        CollectionAssert.AreEquivalent(new[] { "Movies/Dune/Dune.REMUX.mkv.par2", "Movies/Dune/Dune.par2" }, Paths(plan));
+        Assert.AreEqual(3, FilesOf(plan, "Movies/Dune/Dune.par2").Length, "subtitles, poster and the Extras folder");
+    }
+
+    [TestMethod]
+    public void Auto_gives_a_folder_over_the_folder_limit_a_set_per_file()
+    {
+        var planner = new CreatePlanner(new RootConfig { PerFileFolderBytes = 20L << 30 });
+        var plan = planner.Plan(Index(
             ("Show/S01/E01.mkv", 7 * GB), ("Show/S01/E02.mkv", 7 * GB), ("Show/S01/E03.mkv", 7 * GB), ("Show/S01/info.txt", 31),
             ("Show/S02/E01.mkv", 5 * GB), ("Show/S02/E02.mkv", 5 * GB)));
         CollectionAssert.AreEquivalent(new[]
         {
             "Show/S01/E01.mkv.par2", "Show/S01/E02.mkv.par2", "Show/S01/E03.mkv.par2", "Show/S01/info.txt.par2",
-            "Show/S02/S02.par2", // 10 GB: within 16 GB, one set
+            "Show/S02/S02.par2", // 10 GB: within the folder limit, one set
         }, Paths(plan));
         Assert.IsTrue(plan.Sets.All(s => s.SourceBlocks <= CreatePlanner.Par2MaxSourceBlocks));
     }
@@ -234,11 +245,13 @@ public sealed class CreatePlannerTests
     }
 
     [TestMethod]
-    public void Auto_makes_a_set_per_episode_of_seasons_over_the_per_file_limit()
+    public void Auto_keeps_each_season_together_under_the_folder_limit()
     {
         var plan = Planner().Plan(Series(), "");
-        Assert.AreEqual(230, plan.Sets.Count, "132 GB per season: every file its own set");
-        Assert.IsTrue(plan.Sets.All(s => s.Strategy == PlannedStrategy.PerFile));
+        Assert.AreEqual(10, plan.Sets.Count, "132 GB per season, 6 GB episodes: one set per season");
+        Assert.IsTrue(plan.Sets.All(s => s.Files.Count == 23));
+        var perEpisode = new CreatePlanner(new RootConfig { PerFileFolderBytes = 100L << 30 }).Plan(Series(), "");
+        Assert.AreEqual(230, perEpisode.Sets.Count, "over a 100 GB folder limit: every file its own set");
     }
 
     [TestMethod]

@@ -39,3 +39,4 @@
 | 35 | Job queue per root, strict order, verifies parallel and create/repair exclusive | The window stays usable during hours of work; strict order keeps creates from being starved; one queue per root matches one disk or server |
 | 36 | A cancelled or failed create removes the par2 files it wrote | A half-written set would show up as a broken set at the next index |
 | 37 | Create memory covers par2's single-pass requirement, not just the recovery data | Below it the engine reads the data twice (once silently); for network seasons that doubled the time and showed no progress |
+| 38 | Auto: a file of 16 GB or more alone; a folder over 200 GB per file (corrects 33, which applied 16 GB to folders) | The owner meant a file-size rule plus a separate folder limit; 200 GB keeps a REMUX season together and still splits very large folders |

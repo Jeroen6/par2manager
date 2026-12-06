@@ -15,7 +15,7 @@ public sealed record StrategyChoice(PlanMode Mode, string Label, string Hint)
     public static IReadOnlyList<StrategyChoice> All { get; } =
     [
         new(PlanMode.Auto, "Auto",
-            "Small folders are packed together up to the merge target; a folder of that size or more is a set of its own; a folder over the per-file limit gets a set per file."),
+            "Large files get a set of their own; small folders are packed together up to the merge target; a folder of that size or more is a set of its own; a folder over the folder limit gets a set per file."),
         new(PlanMode.PerFolder, "Per folder",
             "One set per folder with all its own files, however large; every subfolder gets its own set."),
         new(PlanMode.PerSubfolder, "Per subfolder",
@@ -99,8 +99,8 @@ public sealed partial class PlanViewModel : ObservableObject
         RulesText = "Follow the strategies remembered for " + string.Join("; ", rules.Select(r =>
             $"{r.Path} ({StrategyChoice.For(r.Mode).Label.Split(':')[0].ToLowerInvariant()}" +
             $"{(r.Mode == PlanMode.PerSubfolder ? $", depth {r.Depth}" : "")})"));
-        Footnote = $"Auto packs small folders up to {NodeViewModel.Bytes(config.MergeTargetBytes)} and gives folders over " +
-                   $"{NodeViewModel.Bytes(config.PerFileFolderBytes)} a set per file; " +
+        Footnote = $"Auto packs small folders up to {NodeViewModel.Bytes(config.MergeTargetBytes)}, gives files of " +
+                   $"{NodeViewModel.Bytes(config.LargeFileBytes)} or more and folders over {NodeViewModel.Bytes(config.PerFileFolderBytes)} a set per file; " +
                    $"per-file sets use up to {config.SourceBlocksPerFile:N0} blocks; " +
                    $"{config.RecoveryFileCount} recovery file{(config.RecoveryFileCount == 1 ? "" : "s")} per set. " +
                    $"Existing sets are left as they are. Medium: {medium}, one create at a time.";

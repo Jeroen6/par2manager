@@ -149,23 +149,24 @@ below) or **auto for all uncovered**.
 
 ### Auto rule
 
-Bottom-up over the folders, with two limits (Settings):
+Bottom-up over the folders, with three limits (Settings):
 
-1. **Per-file limit (16 GB).** A folder whose own files add up to more than 16 GB gets a set per file: one set
-   over 100+ GB of episodes is slow to compute and verify.
-2. **Merge target (512 MB).** Otherwise the folder's own files and the still-open groups of its subfolders are
+1. **Large file (16 GB).** A file of this size or more gets a set of its own (a 60 GB REMUX movie); the rest of its
+   folder stays together.
+2. **Folder limit (200 GB).** A folder whose own files add up to more than this gets a set per file: one set over
+   hundreds of gigabytes is slow to compute and verify. A 140 GB season of 6 GB episodes stays one set.
+3. **Merge target (512 MB).** Otherwise the folder's own files and the still-open groups of its subfolders are
    packed in order (subfolders by name, then the folder's own files) until a set reaches 512 MB; it closes there.
    A folder that reaches the target on its own is a set of its own, its small subfolders included. What stays below
-   the target moves up to the parent.
-3. **Limits while packing:** at most 16 GB and 10,000 files per set.
+   the target moves up to the parent. Packing stops at the folder limit and 10,000 files per set.
 4. **Output:** one `<Folder>.par2` in the deepest folder that contains all files of the group, names relative to it
    (a multi-folder set when they sit in subfolders); several sets in one folder are `<Folder>.part1.par2`, … A group
    of a single file becomes a per-file set. A set at the root is named after the root folder.
 5. **Block size:** per-file sets up to *Blocks per file set* (default 32,768); folder sets the smallest multiple of 4
    bytes (at least 4 KB) that keeps the set within 32,768 blocks.
 
-Examples: a movie folder (4 GB `.mkv`, `Subs/`) is one set; a 130 GB season is a set per episode; twenty 50 MB
-photo folders become two sets of about 500 MB.
+Examples: a movie folder (4 GB `.mkv`, `Subs/`) is one set; a 60 GB REMUX movie is a set of its own plus one for its
+subtitles and poster; a 140 GB season is one set; twenty 50 MB photo folders become two sets of about 500 MB.
 
 ### Grouping strategies
 
@@ -184,9 +185,8 @@ The create preview starts with the root's default strategy (*Settings*) and can 
     files) until a set reaches 512 MB; a folder that reaches it on its own is a set of its own, with its small
     subfolders (`Subs/`). What is left below the target moves up to the parent. Several sets in one folder are
     numbered `.part1`, `.part2`.
-  - **Per-file limit, 16 GB.** A folder whose own files exceed it (a season of REMUX episodes) is heavy to compute as
-    one set, so each of its files gets a set of its own. It is also the most Auto packs into one set, and Auto packs
-    at most 10,000 files per set.
+  - **Large file, 16 GB / folder limit, 200 GB.** A file of 16 GB or more is a set of its own; a folder whose own
+    files exceed 200 GB gets a set per file. Auto packs at most 200 GB and 10,000 files into one set.
   - A group of one file is a per-file set.
 - **Per folder** and **Per subfolder** are explicit groupings and keep a folder together however large: ten season
   folders of 130 GB give ten sets. Only PAR2's own limit (32,768 blocks, so at most that many files) can split one.
@@ -215,7 +215,7 @@ Rules:
   date suffix: `<Folder>.2026-12-05.par2`.
 - Skipped: `.paride`, `*.par2`, excluded names.
 - Defaults in `root.json`, all editable in *Settings*: redundancy 0.25%, 32,768 blocks per file set, one recovery
-  file per set, strategy auto, Auto limits 512 MB merge target / 16 GB per-file limit / 10,000 files, verify interval 90 days.
+  file per set, strategy auto, Auto limits 512 MB merge target / 16 GB large file / 200 GB folder / 10,000 files, verify interval 90 days.
 - **Redundancy 0.25% with 32,768 blocks:** bitrot damages a few blocks at a time, so many small blocks and a fraction
   of a percent go far: a 10 GB file gets 320 KB blocks and 82 recovery blocks (26 MB), repairing up to 82 damaged
   blocks. The recovery block count is computed by the app (at least 1) and passed as `-c`, so fractions are exact.
@@ -305,4 +305,4 @@ in parallel.**
 
 - Catalog outside the root: should the choice also be a global default ("never write `.paride`")?
 - Network shares: is one writer at a time acceptable (Windows and Debian never indexing the same share at once)?
-- Default Auto limits (512 MB merge target, 16 GB per-file limit): tune against a real disk.
+- Default Auto limits (512 MB merge target, 16 GB large file, 200 GB folder limit): tune against a real disk.

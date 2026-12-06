@@ -27,6 +27,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _depth = config.SubfolderDepth;
         _mergeMB = Math.Round(config.MergeTargetBytes / MB);
         _perFileGB = Math.Round(config.PerFileFolderBytes / GB, 1);
+        _largeFileGB = Math.Round(config.LargeFileBytes / GB, 1);
         _capFiles = config.FolderSetMaxFiles;
         _verifyDays = config.VerifyIntervalDays;
         _media = config.Media;
@@ -72,6 +73,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         SourceBlocksPerFile = (int)Blocks,
         MergeTargetBytes = (long)(MergeMB * MB),
         PerFileFolderBytes = (long)(PerFileGB * GB),
+        LargeFileBytes = (long)(LargeFileGB * GB),
         FolderSetMaxFiles = (int)CapFiles,
         FolderRules = [],
     };
@@ -92,6 +94,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private decimal _depth;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _mergeMB;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _perFileGB;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _largeFileGB;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _capFiles;
 
     public IReadOnlyList<StrategyChoice> Strategies => StrategyChoice.All;
@@ -120,6 +123,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         SubfolderDepth = (int)Depth,
         MergeTargetBytes = (long)(MergeMB * MB),
         PerFileFolderBytes = (long)(PerFileGB * GB),
+        LargeFileBytes = (long)(LargeFileGB * GB),
         FolderSetMaxFiles = (int)CapFiles,
         VerifyIntervalDays = (int)VerifyDays,
         Media = Media,

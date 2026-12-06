@@ -29,9 +29,12 @@ public sealed record RootConfig
     /// <summary>Auto: small folders are packed together until a set reaches this size.</summary>
     public long MergeTargetBytes { get; init; } = 512L * 1024 * 1024;
 
-    /// <summary>Auto: a folder whose own files add up to more than this gets a set per file; also the most Auto
-    /// packs into one set.</summary>
-    public long PerFileFolderBytes { get; init; } = 16L * 1024 * 1024 * 1024;
+    /// <summary>Auto: a file of this size or more gets a set of its own; the rest of its folder stays a folder set.</summary>
+    public long LargeFileBytes { get; init; } = 16L * 1024 * 1024 * 1024;
+
+    /// <summary>Auto: a folder whose own files add up to more than this gets a set per file (a season of REMUX
+    /// episodes); also the most Auto packs into one set.</summary>
+    public long PerFileFolderBytes { get; init; } = 200L * 1024 * 1024 * 1024;
 
     /// <summary>Auto: the most files it packs into one set.</summary>
     public int FolderSetMaxFiles { get; init; } = 10_000;
