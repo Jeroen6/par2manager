@@ -76,6 +76,9 @@ public sealed record Par2CreateRequest
 
     public int RedundancyPercent { get; init; } = 10;
 
+    /// <summary>Exact recovery block count (-c); replaces <see cref="RedundancyPercent"/> when set.</summary>
+    public int? RecoveryBlockCount { get; init; }
+
     /// <summary>Source block count (-b). Leave null to use <see cref="BlockSize"/> or the engine default.</summary>
     public int? BlockCount { get; init; }
 

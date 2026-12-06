@@ -33,10 +33,18 @@ public sealed record RootConfig
     public int FolderSetMaxFiles { get; init; } = 10_000;
 
     /// <summary>
-    /// Recovery data as a share of the data. Bitrot damages a few blocks at a time, so 5% (100 recovery blocks for a
-    /// per-file set of 2,000 blocks) is plenty; more only helps against larger damage such as bad sectors.
+    /// Recovery data as a share of the data; may be a fraction. Bitrot damages a few blocks at a time, so with many
+    /// small blocks a little goes far: 0.25% of 32,768 blocks is 82 recovery blocks. The app computes the recovery
+    /// block count itself (at least 1) and passes it to the engine as <c>-c</c>.
     /// </summary>
-    public int RedundancyPercent { get; init; } = 5;
+    public double RedundancyPercent { get; init; } = 0.25;
+
+    /// <summary>
+    /// Source blocks for a per-file set, 100–32,768. More blocks are smaller blocks: a flipped bit costs less recovery
+    /// data, at the price of larger checksum tables (20 bytes per block in every par2 file). Folder sets always use as
+    /// many blocks as the PAR2 limit allows, so that small files waste little.
+    /// </summary>
+    public int SourceBlocksPerFile { get; init; } = 32_768;
 
     /// <summary>Recovery (.volNN+NN.par2) files per set, 1–31; next to the small index .par2 file.</summary>
     public int RecoveryFileCount { get; init; } = 1;
@@ -71,6 +79,12 @@ public sealed record RootConfig
     /// </summary>
     public IReadOnlyList<string> ExcludedNames { get; init; } = ["Thumbs.db", "desktop.ini", ".DS_Store"];
 
+    /// <summary>
+    /// Strategies remembered per folder ("Movies": per subfolder; "Series": per subfolder, depth 2). A plan of a folder
+    /// at or above a rule groups that rule's subtree by the rule.
+    /// </summary>
+    public IReadOnlyList<FolderRule> FolderRules { get; init; } = [];
+
     internal static readonly JsonSerializerOptions Json = new()
     {
         WriteIndented = true,
@@ -89,4 +103,10 @@ public sealed record RootConfig
         File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
         File.Move(tmp, path, overwrite: true);
     }
+}
+
+/// <summary>A strategy remembered for one folder (relative to the root, '/' separators).</summary>
+public sealed record FolderRule(string Path, PlanMode Mode, int Depth = 1, bool LargeFilesSeparate = false)
+{
+    public PlanOptions Options => new() { Mode = Mode, Depth = Depth, LargeFilesSeparate = LargeFilesSeparate };
 }

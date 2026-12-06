@@ -97,7 +97,7 @@ public sealed class Par2Engine(string executablePath)
         if (request.Files.Count == 0) throw new ArgumentException("No files to protect.", nameof(request));
 
         var args = new List<string> { "c" };
-        args.Add($"-r{request.RedundancyPercent}");
+        args.Add(request.RecoveryBlockCount is { } c ? $"-c{c}" : $"-r{request.RedundancyPercent}");
         if (request.BlockCount is { } bc) args.Add($"-b{bc}");
         else if (request.BlockSize is { } bs) args.Add($"-s{bs}");
         if (request.RecoveryFileCount is { } n) args.Add($"-n{n}");

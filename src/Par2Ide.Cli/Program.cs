@@ -18,7 +18,7 @@ internal static class Program
           par2ide plan <root> [path] [strategy]          show the sets create would write
           par2ide create <root> [path] [strategy] [--yes] create parity for files without it
             strategy: --auto | --per-folder | --per-subfolder[=depth] | --per-file, and --one-set (no large-file split);
-            default: the root's setting
+            default: the folder's remembered rule, else the root's setting; --no-rules ignores rules of subfolders
           par2ide config <root> [--media hdd|ssd|network|unknown] [--verify-days N]
         """;
 
@@ -156,7 +156,7 @@ internal static class Program
     {
         var path = opts.FirstOrDefault(o => !o.StartsWith("--", StringComparison.Ordinal)) ?? "";
         using var paride = ParideFolder.Open(root, Factory());
-        var options = PlanOptions.From(paride.Config);
+        var options = new CreatePlanner(paride.Config).OptionsFor(RelPath(root, path)); // folder rule, else the default
         foreach (var o in opts)
         {
             if (o == "--auto") options = options with { Mode = PlanMode.Auto };
@@ -165,6 +165,7 @@ internal static class Program
             else if (o.StartsWith("--per-subfolder", StringComparison.Ordinal))
                 options = options with { Mode = PlanMode.PerSubfolder, Depth = o.Contains('=') ? int.Parse(o[(o.IndexOf('=') + 1)..]) : options.Depth };
             else if (o == "--one-set") options = options with { Mode = PlanMode.Auto, LargeFilesSeparate = false };
+            else if (o == "--no-rules") options = options with { FollowFolderRules = false };
         }
         var index = paride.Index();
         var planner = new CreatePlanner(paride.Config, rel => File.Exists(Path.Combine(paride.RootPath, rel)));

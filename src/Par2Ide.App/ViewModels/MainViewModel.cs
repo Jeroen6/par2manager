@@ -177,6 +177,20 @@ public sealed partial class MainViewModel : ObservableObject
     private Task CreateWith(string mode) =>
         Selected is { CanCreate: true } n && Enum.TryParse<PlanMode>(mode, out var m) ? CreateParity(n.RelPath, m) : Task.CompletedTask;
 
+    /// <summary>Saves a strategy as the root's default ("") or as a folder rule, replacing an earlier one.</summary>
+    private void RememberStrategy(string folder, PlanOptions o)
+    {
+        var c = _paride!.Config;
+        _paride.UpdateConfig(folder.Length == 0
+            ? c with { DefaultStrategy = o.Mode, SubfolderDepth = o.Depth, LargeFilesSeparate = o.LargeFilesSeparate }
+            : c with
+            {
+                FolderRules = c.FolderRules.Where(r => r.Path != folder)
+                    .Append(new FolderRule(folder, o.Mode, o.Depth, o.LargeFilesSeparate))
+                    .OrderBy(r => r.Path, StringComparer.Ordinal).ToList(),
+            });
+    }
+
     [RelayCommand]
     private async Task OpenSettings()
     {
@@ -277,9 +291,10 @@ public sealed partial class MainViewModel : ObservableObject
     private Task CreateParity(string relPath, PlanMode? mode = null) => WithEngine("Planning", async (engine, ct) =>
     {
         var config = _paride!.Config;
-        var options = PlanOptions.From(config);
-        if (mode is { } m) options = options with { Mode = m };
         bool Exists(string rel) => File.Exists(Path.Combine(_paride.RootPath, rel));
+        var scopeFolder = _index!.Files.ContainsKey(relPath) ? RootIndexer.DirName(relPath) : relPath;
+        var options = new CreatePlanner(config, Exists).OptionsFor(scopeFolder); // the folder's rule, else the default
+        if (mode is { } m) options = options with { Mode = m };
         if (!_index!.Uncovered.Any(f => relPath.Length == 0 || f.RelPath == relPath || f.RelPath.StartsWith(relPath + "/", StringComparison.Ordinal)))
         {
             Status = "Every file here already has parity.";
@@ -289,9 +304,11 @@ public sealed partial class MainViewModel : ObservableObject
         if (ConfirmPlan is not null)
         {
             IsBusy = false; // the dialog is interactive
-            plan = await ConfirmPlan(new PlanViewModel(_index, relPath, config, Exists, options, Media.ToString()));
+            var preview = new PlanViewModel(_index, relPath, config, Exists, options, Media.ToString());
+            plan = await ConfirmPlan(preview);
             IsBusy = true;
             if (plan is null) { Status = "Create cancelled."; return; }
+            if (preview is { Remember: true, ScopeFolder: { } folder }) RememberStrategy(folder, preview.Options);
         }
 
         var service = new CreateService(_paride, engine);

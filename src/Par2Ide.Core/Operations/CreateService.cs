@@ -56,10 +56,9 @@ public sealed class CreateService(ParideFolder paride, Par2Engine engine)
             Par2Path = par2,
             BasePath = Abs(set.BaseFolder),
             Files = set.Files.Select(f => Abs(f.RelPath)).ToList(),
-            RedundancyPercent = plan.RedundancyPercent,
+            RecoveryBlockCount = set.RecoveryBlocks, // exact, so fractional percentages work
             BlockSize = set.BlockSize,
-            // par2 cannot spread fewer recovery blocks over more files.
-            RecoveryFileCount = Math.Clamp(plan.RecoveryFileCount, 1, Math.Min(31, Math.Max(1, set.RecoveryBlocks))),
+            RecoveryFileCount = set.RecoveryFiles,
             UniformRecoveryFiles = plan.UniformRecoveryFiles,
             MemoryMB = set.MemoryMB,
         }, progress, ct);

@@ -44,12 +44,16 @@ public sealed partial class PlanViewModel : ObservableObject
     [ObservableProperty] private string _createLabel = "";
     [ObservableProperty] private bool _hasSets;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsPerSubfolder), nameof(StrategyHint), nameof(CanSplitLarge))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsPerSubfolder), nameof(StrategyHint), nameof(CanSplitLarge), nameof(Options))]
     private StrategyChoice _strategy;
 
-    [ObservableProperty] private decimal _depth;
-    [ObservableProperty] private bool _largeFilesSeparate;
-    [ObservableProperty] private decimal _redundancy;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private decimal _depth;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private bool _largeFilesSeparate;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _redundancy;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private bool _followRules = true;
+
+    /// <summary>Save the strategy as a folder rule (or, for the whole root, as its default).</summary>
+    [ObservableProperty] private bool _remember;
 
     public ObservableCollection<PlanRowViewModel> Rows { get; } = [];
     public IReadOnlyList<StrategyChoice> Strategies => StrategyChoice.All;
@@ -60,6 +64,26 @@ public sealed partial class PlanViewModel : ObservableObject
     public string LargeLabel { get; }
     public string Footnote { get; }
 
+    /// <summary>The scope's folder ("" = root); null when a single file was chosen (nothing to remember).</summary>
+    public string? ScopeFolder { get; }
+    public bool CanRemember => ScopeFolder is not null;
+    public string RememberLabel => ScopeFolder is "" ? "Make this the default strategy for this root"
+        : $"Remember this strategy for {ScopeFolder}";
+
+    public bool HasRules { get; }
+    public string RulesText { get; }
+
+    /// <summary>For the diagram.</summary>
+    public PlanOptions Options => new()
+    {
+        Mode = Strategy.Mode,
+        Depth = (int)Depth,
+        LargeFilesSeparate = LargeFilesSeparate,
+        FollowFolderRules = FollowRules,
+    };
+
+    public RootConfig Config => _config with { RedundancyPercent = (double)Redundancy };
+
     public PlanViewModel(RootIndex index, string scope, RootConfig config, Func<string, bool> exists, PlanOptions options, string medium)
     {
         _index = index;
@@ -69,36 +93,38 @@ public sealed partial class PlanViewModel : ObservableObject
         _strategy = StrategyChoice.For(options.Mode);
         _depth = options.Depth;
         _largeFilesSeparate = options.LargeFilesSeparate;
-        _redundancy = config.RedundancyPercent;
+        _redundancy = (decimal)config.RedundancyPercent;
         _planner = Planner();
-        _plan = _planner.Plan(index, scope, Options());
+        _plan = _planner.Plan(index, scope, Options);
         ScopeText = scope.Length == 0 ? "Everything without parity on this root." : $"Files without parity in {scope}.";
+        ScopeFolder = index.Files.ContainsKey(scope) ? null : scope;
+        _remember = ScopeFolder is { Length: > 0 } f && _planner.RuleAt(f) is not null;
+        var rules = ScopeFolder is null ? [] : _planner.RulesBelow(ScopeFolder);
+        HasRules = rules.Count > 0;
+        RulesText = "Follow the strategies remembered for " + string.Join("; ", rules.Select(r =>
+            $"{r.Path} ({StrategyChoice.For(r.Mode).Label.Split(':')[0].ToLowerInvariant()}" +
+            $"{(r.Mode == PlanMode.PerSubfolder ? $", depth {r.Depth}" : "")})"));
         LargeLabel = $"Files of {NodeViewModel.Bytes(config.PerFileThresholdBytes)} or more get a set of their own";
         Footnote = $"Sets hold at most {NodeViewModel.Bytes(config.FolderSetMaxBytes)} or {config.FolderSetMaxFiles:N0} files; " +
+                   $"per-file sets use up to {config.SourceBlocksPerFile:N0} blocks; " +
                    $"{config.RecoveryFileCount} recovery file{(config.RecoveryFileCount == 1 ? "" : "s")} per set. " +
                    $"Existing sets are left as they are. Medium: {medium}, one create at a time.";
         Refresh();
     }
 
-    private PlanOptions Options() => new()
-    {
-        Mode = Strategy.Mode,
-        Depth = (int)Depth,
-        LargeFilesSeparate = LargeFilesSeparate,
-    };
-
-    private CreatePlanner Planner() => new(_config with { RedundancyPercent = (int)Redundancy }, _exists);
+    private CreatePlanner Planner() => new(Config, _exists);
 
     private void Replan()
     {
         _planner = Planner();
-        Plan = _planner.Plan(_index, _scope, Options());
+        Plan = _planner.Plan(_index, _scope, Options);
     }
 
     partial void OnStrategyChanged(StrategyChoice value) => Replan();
     partial void OnDepthChanged(decimal value) => Replan();
     partial void OnLargeFilesSeparateChanged(bool value) => Replan();
     partial void OnRedundancyChanged(decimal value) => Replan();
+    partial void OnFollowRulesChanged(bool value) => Replan();
     partial void OnPlanChanged(CreatePlan value) => Refresh();
 
     private void Refresh()
@@ -107,7 +133,7 @@ public sealed partial class PlanViewModel : ObservableObject
         foreach (var s in Plan.Sets) Rows.Add(new PlanRowViewModel(s, Regroup));
         HasSets = Plan.Sets.Count > 0;
         Totals = $"{Plan.Sets.Count:N0} sets · {Plan.FileCount:N0} files · {NodeViewModel.Bytes(Plan.DataBytes)} data · " +
-                 $"{NodeViewModel.Bytes(Plan.ParityBytes)} parity ({Plan.RedundancyPercent}%)";
+                 $"{NodeViewModel.Bytes(Plan.ParityBytes)} parity ({Plan.RedundancyPercent:0.##}%)";
         CreateLabel = $"Create {Plan.Sets.Count:N0} set{(Plan.Sets.Count == 1 ? "" : "s")}";
     }
 

@@ -28,17 +28,27 @@ public sealed class CreatePlannerTests
     [TestMethod]
     public void Large_files_get_their_own_set_with_about_2000_blocks()
     {
-        var planner = new CreatePlanner(new RootConfig { RedundancyPercent = 10 }) { MemoryBudgetMB = 1024 };
+        var planner = new CreatePlanner(new RootConfig { RedundancyPercent = 10, SourceBlocksPerFile = 2000 }) { MemoryBudgetMB = 1024 };
         var plan = planner.Plan(Index(("video/movie.mkv", 12 * GB), ("video/notes.txt", 2 * KB)));
         var movie = plan.Sets.Single(s => s.Par2Path == "video/movie.mkv.par2");
         Assert.AreEqual(PlannedStrategy.PerFile, movie.Strategy);
         Assert.IsTrue(movie.SourceBlocks is > 1900 and <= 2000, $"{movie.SourceBlocks} blocks");
         Assert.AreEqual(0, movie.BlockSize % 4);
         Assert.AreEqual(1024, movie.MemoryMB, "1.2 GB of recovery data, capped at the memory budget");
-        Assert.AreEqual(679, Planner().Plan(Index(("video/movie.mkv", 12 * GB))).Sets.Single().MemoryMB,
-            "at 5%: 615 MB of recovery data + 64 MB");
         // The lone small file becomes a per-file set too.
         Assert.AreEqual("video/notes.txt.par2", plan.Sets.Single(s => s.Par2Path != movie.Par2Path).Par2Path);
+    }
+
+    [TestMethod]
+    public void Defaults_use_every_block_par2_allows_and_a_quarter_percent()
+    {
+        var movie = Planner().Plan(Index(("video/movie.mkv", 12 * GB))).Sets.Single();
+        Assert.AreEqual(32_768, movie.SourceBlocks);
+        Assert.AreEqual(384 * KB, movie.BlockSize);
+        Assert.AreEqual(82, movie.RecoveryBlocks, "0.25% of 32,768 rounded up");
+        Assert.AreEqual(1, movie.RecoveryFiles);
+        Assert.AreEqual(82 * 384 * KB + 2 * 32_768 * 20, movie.ParityBytes, "recovery data + checksums in index and .vol file");
+        Assert.AreEqual(95, movie.MemoryMB, "31 MB of recovery data + 64 MB");
     }
 
     [TestMethod]
@@ -207,6 +217,49 @@ public sealed class CreatePlannerTests
             Assert.IsTrue(set.Files.GroupBy(f => f.RelPath.Split('/')[2]).All(g => g.Count() == 10), "no shoot split");
     }
 
+    private static RootIndex Video() => Index(
+        ("Movies/Alien (1979)/Alien.mkv", 4 * GB), ("Movies/Alien (1979)/Alien.srt", 80 * KB),
+        ("Movies/Heat (1995)/Heat.mkv", 5 * GB), ("Movies/Heat (1995)/poster.jpg", 300 * KB),
+        ("Series/Dark/Season 1/E01.mkv", 2 * GB), ("Series/Dark/Season 1/E02.mkv", 2 * GB),
+        ("Series/Dark/Season 2/E01.mkv", 2 * GB), ("Series/Dark/Season 2/subs/E01.srt", 60 * KB),
+        ("Photos/a.jpg", 5 * MB), ("Photos/b.jpg", 5 * MB));
+
+    private static readonly FolderRule[] VideoRules =
+    [
+        new("Movies", PlanMode.PerSubfolder, 1, LargeFilesSeparate: false),
+        new("Series", PlanMode.PerSubfolder, 2, LargeFilesSeparate: false),
+    ];
+
+    [TestMethod]
+    public void Folder_rules_group_per_movie_and_per_season_when_protecting_everything()
+    {
+        var planner = new CreatePlanner(new RootConfig { FolderRules = VideoRules }) { MemoryBudgetMB = 1024 };
+        var plan = planner.Plan(Video(), "", planner.OptionsFor(""));
+        CollectionAssert.AreEquivalent(new[]
+        {
+            "Movies/Alien (1979)/Alien (1979).par2", "Movies/Heat (1995)/Heat (1995).par2",
+            "Series/Dark/Season 1/Season 1.par2", "Series/Dark/Season 2/Season 2.par2",
+            "Photos/Photos.par2",
+        }, Paths(plan));
+        Assert.AreEqual(2, FilesOf(plan, "Movies/Alien (1979)/Alien (1979).par2").Length, "the movie with its subtitles");
+
+        var ignored = planner.Plan(Video(), "", planner.OptionsFor("") with { FollowFolderRules = false });
+        Assert.IsTrue(ignored.Sets.Any(s => s.Par2Path == "Movies/Alien (1979)/Alien.mkv.par2"), "auto again: large files alone");
+    }
+
+    [TestMethod]
+    public void A_folder_under_a_rule_starts_from_that_rule()
+    {
+        var planner = new CreatePlanner(new RootConfig { FolderRules = VideoRules });
+        Assert.AreEqual(new PlanOptions { Mode = PlanMode.PerSubfolder, Depth = 2, LargeFilesSeparate = false }, planner.OptionsFor("Series"));
+        Assert.AreEqual(new PlanOptions { Mode = PlanMode.PerSubfolder, Depth = 1, LargeFilesSeparate = false }, planner.OptionsFor("Series/Dark"));
+        Assert.AreEqual(new PlanOptions { Mode = PlanMode.Auto, LargeFilesSeparate = false }, planner.OptionsFor("Series/Dark/Season 1"));
+        Assert.AreEqual(PlanOptions.From(new RootConfig()), planner.OptionsFor("Photos"));
+
+        var plan = planner.Plan(Video(), "Series/Dark", planner.OptionsFor("Series/Dark"));
+        CollectionAssert.AreEquivalent(new[] { "Series/Dark/Season 1/Season 1.par2", "Series/Dark/Season 2/Season 2.par2" }, Paths(plan));
+    }
+
     [TestMethod]
     public void Regroup_a_row_per_folder()
     {
@@ -228,7 +281,8 @@ public sealed class CreatePlannerTests
         Assert.IsFalse(plan.UniformRecoveryFiles);
         var set = plan.Sets.Single();
         Assert.AreEqual((int)Math.Ceiling(set.SourceBlocks * 0.03), set.RecoveryBlocks);
-        Assert.AreEqual(5, new RootConfig().RedundancyPercent, "default for bitrot");
+        Assert.AreEqual(0.25, new RootConfig().RedundancyPercent);
+        Assert.AreEqual(1, Planner().Plan(Index(("x/a.bin", 400 * 4 * KB))).Sets.Single().RecoveryBlocks, "0.25% of 400 is exactly 1");
     }
 }
 
@@ -309,6 +363,8 @@ public sealed class CreateServiceTests
         Assert.AreEqual(2, par2Files.Length, string.Join(", ", par2Files)); // index + one recovery file
         Assert.AreEqual("photos.par2", par2Files[0]);
         StringAssert.StartsWith(par2Files[1], "photos.vol");
+        var set = plan.Sets.Single();
+        Assert.IsTrue(par2Files[1]!.EndsWith($"+{set.RecoveryBlocks}.par2"), $"exact recovery block count (-c): {par2Files[1]}");
     }
 
     [TestMethod]

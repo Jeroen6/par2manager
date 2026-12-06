@@ -27,6 +27,9 @@ public sealed record PlanOptions
     /// Off with <see cref="PlanMode.Auto"/> gives one set for everything, as far as the cap allows.</summary>
     public bool LargeFilesSeparate { get; init; } = true;
 
+    /// <summary>Subfolders with a remembered strategy (<see cref="RootConfig.FolderRules"/>) are grouped by it.</summary>
+    public bool FollowFolderRules { get; init; } = true;
+
     public static PlanOptions From(RootConfig config) => new()
     {
         Mode = config.DefaultStrategy,
@@ -64,10 +67,17 @@ public sealed record PlannedSet
     /// <summary>Re-planned by hand in the preview (a per-row button).</summary>
     public bool Regrouped { get; init; }
 
-    public long ParityBytes => RecoveryBlocks * BlockSize;
+    /// <summary>Recovery files (-n) for this set: the setting, but never more than its recovery blocks.</summary>
+    public int RecoveryFiles { get; init; } = 1;
+
+    /// <summary>Recovery data plus the checksum table (20 bytes per source block) that the index file and every
+    /// recovery file carry.</summary>
+    public long ParityBytes => RecoveryBlocks * BlockSize + ChecksumBytes * (RecoveryFiles + 1);
+
+    public long ChecksumBytes => SourceBlocks * 20L;
 }
 
-public sealed record CreatePlan(IReadOnlyList<PlannedSet> Sets, int RedundancyPercent)
+public sealed record CreatePlan(IReadOnlyList<PlannedSet> Sets, double RedundancyPercent)
 {
     /// <summary>Recovery files per set (-n); fewer when a set has fewer recovery blocks.</summary>
     public int RecoveryFileCount { get; init; } = 1;
@@ -89,8 +99,8 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
     /// <summary>PAR2 allows 32,768 source blocks; keep a margin for per-file rounding.</summary>
     public const int MaxSourceBlocks = 32_000;
 
-    /// <summary>Source blocks for large per-file sets: large reads at modest memory, plenty for bitrot.</summary>
-    public const int LargeFileBlocks = 2_000;
+    /// <summary>PAR2's source block limit; a per-file set may use all of it.</summary>
+    public const int Par2MaxSourceBlocks = 32_768;
 
     public const long MinBlockSize = 4096;
 
@@ -115,13 +125,46 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
             .ToList();
         string scopeFolder = index.Files.ContainsKey(scope) ? RootIndexer.DirName(scope) : scope;
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var sets = Build(files, scopeFolder, options, taken);
+        var sets = new List<PlannedSet>();
+        var rules = options.FollowFolderRules ? RulesBelow(scopeFolder) : [];
+        foreach (var part in files.GroupBy(f => rules.LastOrDefault(r => Under(f.RelPath, r.Path))))
+            sets.AddRange(part.Key is { } rule
+                ? Build(part.ToList(), rule.Path, rule.Options, taken)
+                : Build(part.ToList(), scopeFolder, options, taken));
         return new CreatePlan(sets.OrderBy(s => s.Par2Path, StringComparer.Ordinal).ToList(), config.RedundancyPercent)
         {
             RecoveryFileCount = config.RecoveryFileCount,
             UniformRecoveryFiles = config.UniformRecoveryFiles,
         };
     }
+
+    /// <summary>Folder rules strictly below <paramref name="folder"/>, shallowest first.</summary>
+    public IReadOnlyList<FolderRule> RulesBelow(string folder) =>
+        config.FolderRules.Where(r => r.Path != folder && Under(r.Path, folder))
+            .OrderBy(r => r.Path.Length).ToList();
+
+    /// <summary>
+    /// What a plan of <paramref name="folder"/> starts with: the rule for it or for a folder above it (a per-subfolder
+    /// depth is counted from the rule's folder, so it is reduced by the levels in between), else the root's default.
+    /// </summary>
+    public PlanOptions OptionsFor(string folder)
+    {
+        var rule = config.FolderRules.Where(r => r.Path == folder || Under(folder, r.Path)).MaxBy(r => r.Path.Length);
+        if (rule is null) return PlanOptions.From(config);
+        if (rule.Mode != PlanMode.PerSubfolder) return rule.Options;
+        int between = Segments(folder) - Segments(rule.Path);
+        return rule.Depth - between >= 1
+            ? rule.Options with { Depth = rule.Depth - between }
+            : new PlanOptions { Mode = PlanMode.Auto, LargeFilesSeparate = rule.LargeFilesSeparate }; // the folder is one group
+    }
+
+    /// <summary>The rule saved for exactly <paramref name="folder"/>, if any.</summary>
+    public FolderRule? RuleAt(string folder) => config.FolderRules.FirstOrDefault(r => r.Path == folder);
+
+    private static bool Under(string path, string folder) =>
+        folder.Length == 0 || path == folder || path.StartsWith(folder + "/", StringComparison.Ordinal);
+
+    private static int Segments(string folder) => folder.Length == 0 ? 0 : folder.Count(c => c == '/') + 1;
 
     /// <summary>
     /// Re-plans <paramref name="sets"/> with another strategy (the per-row buttons in the plan preview), relative to
@@ -256,7 +299,8 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
 
     private PlannedSet PerFile(FsFile f, HashSet<string> taken)
     {
-        long blockSize = Math.Max(MinBlockSize, RoundUp4(Ceil(f.Size, LargeFileBlocks)));
+        int target = Math.Clamp(config.SourceBlocksPerFile, 1, Par2MaxSourceBlocks);
+        long blockSize = Math.Max(MinBlockSize, RoundUp4(Ceil(f.Size, target)));
         int source = (int)Math.Max(1, Ceil(f.Size, blockSize));
         return Make(PlannedStrategy.PerFile, RootIndexer.DirName(f.RelPath), f.RelPath + ".par2", [f], blockSize, source, taken);
     }
@@ -282,7 +326,8 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
     {
         par2 = FreePar2Name(par2, taken);
         taken.Add(par2);
-        int recovery = (int)Math.Max(1, Math.Ceiling(sourceBlocks * config.RedundancyPercent / 100.0));
+        // Rounded to 6 digits first, so 0.25% of 400 blocks is exactly 1, not 2 after floating-point error.
+        int recovery = (int)Math.Max(1, Math.Ceiling(Math.Round(sourceBlocks * config.RedundancyPercent / 100.0, 6)));
         long recoveryMB = Ceil(recovery * blockSize, 1024 * 1024);
         return new PlannedSet
         {
@@ -295,6 +340,7 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
             BlockSize = blockSize,
             SourceBlocks = sourceBlocks,
             RecoveryBlocks = recovery,
+            RecoveryFiles = Math.Clamp(config.RecoveryFileCount, 1, Math.Min(31, recovery)),
             // Recovery data in memory means one sequential pass over the data (doc/spec.md, Memory and I/O).
             MemoryMB = (int)Math.Clamp(recoveryMB + 64, 64, MemoryBudgetMB),
         };
