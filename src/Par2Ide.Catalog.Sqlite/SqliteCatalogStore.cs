@@ -21,6 +21,9 @@ public sealed class SqliteCatalogStore : ICatalogStore
 
     private readonly SqliteConnection _db;
 
+    /// <summary>A SQLite connection is not thread-safe; parallel verifies record through this lock.</summary>
+    private readonly Lock _gate = new();
+
     private SqliteCatalogStore(SqliteConnection db) => _db = db;
 
     public static SqliteCatalogStore Open(string dbPath, StorageMedia media)
@@ -135,12 +138,20 @@ public sealed class SqliteCatalogStore : ICatalogStore
     {
         get
         {
-            var v = Scalar<string>(_db, "SELECT value FROM meta WHERE key='last_indexed_utc';");
-            return v is null ? null : ParseUtc(v);
+            lock (_gate)
+            {
+                var v = Scalar<string>(_db, "SELECT value FROM meta WHERE key='last_indexed_utc';");
+                return v is null ? null : ParseUtc(v);
+            }
         }
     }
 
     public void SaveIndex(RootIndex index, DateTime utc)
+    {
+        lock (_gate) SaveIndexLocked(index, utc);
+    }
+
+    private void SaveIndexLocked(RootIndex index, DateTime utc)
     {
         using var tx = _db.BeginTransaction();
         // Verify history is kept: it references sets by ID, not by row.
@@ -206,6 +217,11 @@ public sealed class SqliteCatalogStore : ICatalogStore
 
     public void RecordVerify(VerifyRecord r)
     {
+        lock (_gate) RecordVerifyLocked(r);
+    }
+
+    private void RecordVerifyLocked(VerifyRecord r)
+    {
         using var cmd = Command(null, """
             INSERT INTO verify(set_id, started_utc, finished_utc, outcome, damaged_blocks, recovery_available, damaged_files)
             VALUES ($id, $start, $end, $outcome, $dmg, $avail, $files);
@@ -222,6 +238,11 @@ public sealed class SqliteCatalogStore : ICatalogStore
 
     public IReadOnlyDictionary<Par2Id, VerifyRecord> LatestVerifies()
     {
+        lock (_gate) return LatestVerifiesLocked();
+    }
+
+    private IReadOnlyDictionary<Par2Id, VerifyRecord> LatestVerifiesLocked()
+    {
         // Ties on finished_utc are broken by insertion order.
         using var cmd = Command(null, """
             SELECT v.* FROM verify v
@@ -232,12 +253,22 @@ public sealed class SqliteCatalogStore : ICatalogStore
 
     public IReadOnlyList<VerifyRecord> VerifyHistory(Par2Id setId)
     {
+        lock (_gate) return VerifyHistoryLocked(setId);
+    }
+
+    private IReadOnlyList<VerifyRecord> VerifyHistoryLocked(Par2Id setId)
+    {
         using var cmd = Command(null, "SELECT * FROM verify WHERE set_id = $id ORDER BY finished_utc, id;");
         Set(cmd, "$id", setId.ToString());
         return ReadVerifies(cmd);
     }
 
     public void BackupTo(string path)
+    {
+        lock (_gate) BackupToLocked(path);
+    }
+
+    private void BackupToLocked(string path)
     {
         var tmp = path + ".tmp";
         if (File.Exists(tmp)) File.Delete(tmp);
@@ -249,7 +280,10 @@ public sealed class SqliteCatalogStore : ICatalogStore
         File.Move(tmp, path, overwrite: true);
     }
 
-    public void Dispose() => _db.Dispose();
+    public void Dispose()
+    {
+        lock (_gate) _db.Dispose();
+    }
 
     private static List<VerifyRecord> ReadVerifies(SqliteCommand cmd)
     {

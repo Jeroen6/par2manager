@@ -17,6 +17,7 @@ public sealed record VerifyRecord(
 /// <summary>
 /// The catalog in <c>.paride/catalog.db</c>. Everything except verify history can be rebuilt
 /// from the par2 files; verify history can be rebuilt from <c>events.jsonl</c>.
+/// Implementations are thread-safe: parallel verifies record into the same store.
 /// </summary>
 public interface ICatalogStore : IDisposable
 {
@@ -71,19 +72,24 @@ public static class CatalogEvents
 public sealed class InMemoryCatalogStore : ICatalogStore
 {
     private readonly List<VerifyRecord> _verifies = [];
+    private readonly Lock _gate = new();
 
     public RootIndex? Index { get; private set; }
     public DateTime? LastIndexedUtc { get; private set; }
 
-    public void SaveIndex(RootIndex index, DateTime utc) { Index = index; LastIndexedUtc = utc; }
+    public void SaveIndex(RootIndex index, DateTime utc) { lock (_gate) { Index = index; LastIndexedUtc = utc; } }
 
-    public void RecordVerify(VerifyRecord record) => _verifies.Add(record);
+    public void RecordVerify(VerifyRecord record) { lock (_gate) _verifies.Add(record); }
 
-    public IReadOnlyDictionary<Par2Id, VerifyRecord> LatestVerifies() =>
-        _verifies.GroupBy(v => v.SetId).ToDictionary(g => g.Key, g => g.MaxBy(v => v.FinishedUtc)!);
+    public IReadOnlyDictionary<Par2Id, VerifyRecord> LatestVerifies()
+    {
+        lock (_gate) return _verifies.GroupBy(v => v.SetId).ToDictionary(g => g.Key, g => g.MaxBy(v => v.FinishedUtc)!);
+    }
 
-    public IReadOnlyList<VerifyRecord> VerifyHistory(Par2Id setId) =>
-        _verifies.Where(v => v.SetId == setId).OrderBy(v => v.FinishedUtc).ToList();
+    public IReadOnlyList<VerifyRecord> VerifyHistory(Par2Id setId)
+    {
+        lock (_gate) return _verifies.Where(v => v.SetId == setId).OrderBy(v => v.FinishedUtc).ToList();
+    }
 
     public void BackupTo(string path) { }
 

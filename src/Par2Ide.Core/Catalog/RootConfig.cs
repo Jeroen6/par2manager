@@ -33,8 +33,17 @@ public sealed record RootConfig
 
     public int RedundancyPercent { get; init; } = 10;
 
-    /// <summary>A set not verified for this long counts as dirty.</summary>
+    /// <summary>A set not verified for this long counts as overdue.</summary>
     public int VerifyIntervalDays { get; init; } = 90;
+
+    /// <summary>
+    /// Verifies that may run at the same time on this root. Null = by medium: 2 on an SSD, 1 on a hard disk, a network
+    /// share or an unknown medium (parallel reads only add seeks there). Create and repair always run one at a time.
+    /// </summary>
+    public int? ParallelJobs { get; init; }
+
+    [JsonIgnore]
+    public int EffectiveParallelJobs => Math.Clamp(ParallelJobs ?? (Media == StorageMedia.Ssd ? 2 : 1), 1, 8);
 
     public IReadOnlyList<string> ExcludedNames { get; init; } = ["Thumbs.db", "desktop.ini", ".DS_Store"];
 

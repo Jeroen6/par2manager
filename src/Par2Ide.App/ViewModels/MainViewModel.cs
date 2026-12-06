@@ -22,16 +22,27 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty] private string? _rootPath;
     [ObservableProperty] private string _rootTitle = "No root open";
-    [ObservableProperty] private NodeViewModel? _selected;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanAct))] private bool _isBusy;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(MenuCanVerify), nameof(MenuCanRepair), nameof(MenuCanCreate))]
+    private NodeViewModel? _selected;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanAct), nameof(MenuCanVerify), nameof(MenuCanRepair), nameof(MenuCanCreate))]
+    private bool _isBusy;
     [ObservableProperty] private string _status = "Open a folder or drive to see its parity.";
     [ObservableProperty] private double _progress;
     [ObservableProperty] private bool _progressKnown;
     [ObservableProperty] private string _catalogInfo = "";
     [ObservableProperty] private StorageMedia _media;
+    [ObservableProperty] private string _parallel = "Auto";
 
     public ObservableCollection<NodeViewModel> Nodes { get; } = [];
     public IReadOnlyList<StorageMedia> MediaChoices { get; } = Enum.GetValues<StorageMedia>();
+
+    /// <summary>"Auto" follows the medium (2 on an SSD, else 1); a number overrides it for this root.</summary>
+    public IReadOnlyList<string> ParallelChoices { get; } = ["Auto", "1", "2", "3", "4", "6", "8"];
+
+    public bool MenuCanVerify => CanAct && Selected?.CanVerify == true;
+    public bool MenuCanRepair => CanAct && Selected?.CanRepair == true;
+    public bool MenuCanCreate => CanAct && Selected?.CanCreate == true;
 
     public bool HasRoot => _paride is not null;
     public bool CanAct => HasRoot && !IsBusy;
@@ -64,6 +75,7 @@ public sealed partial class MainViewModel : ObservableObject
             _paride = paride;
             RootPath = paride.RootPath;
             Media = paride.Config.Media;
+            Parallel = paride.Config.ParallelJobs?.ToString() ?? "Auto";
             CatalogInfo = paride.OpenState switch
             {
                 CatalogOpenState.RestoredFromBackup => "Catalog was damaged and has been restored from its backup.",
@@ -125,6 +137,13 @@ public sealed partial class MainViewModel : ObservableObject
             _paride.UpdateConfig(_paride.Config with { Media = value });
     }
 
+    partial void OnParallelChanged(string value)
+    {
+        int? jobs = int.TryParse(value, out var n) ? n : null;
+        if (_paride is not null && _paride.Config.ParallelJobs != jobs)
+            _paride.UpdateConfig(_paride.Config with { ParallelJobs = jobs });
+    }
+
     [RelayCommand]
     private Task RunAction() => Selected?.Action switch
     {
@@ -137,26 +156,71 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private Task VerifyAll() => Verify("");
 
+    // Context menu: act on the selected node (right-click selects first).
+    [RelayCommand]
+    private Task VerifySelected() => Selected is { CanVerify: true } n ? Verify(n.RelPath) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task RepairSelected() => Selected is { CanRepair: true } n ? Repair(n.RelPath) : Task.CompletedTask;
+
+    [RelayCommand]
+    private Task CreateSelected() => Selected is { CanCreate: true } n ? CreateParity(n.RelPath) : Task.CompletedTask;
+
+    [RelayCommand]
+    private void ExpandAll() => SetExpanded(Selected, true);
+
+    [RelayCommand]
+    private void CollapseAll() => SetExpanded(Selected, false);
+
+    private static void SetExpanded(NodeViewModel? node, bool expanded)
+    {
+        if (node is null) return;
+        foreach (var n in Flatten([node]).Where(n => n.IsFolder)) n.IsExpanded = expanded;
+    }
+
     [RelayCommand]
     private Task ProtectAll() => CreateParity("");
 
     [RelayCommand]
     private void Cancel() => _cts?.Cancel();
 
+    /// <summary>
+    /// Verifies the sets under a path, as many at a time as the root allows. Progress is the average over all sets;
+    /// the tree updates as each set finishes. Continuations run on the UI thread, so the counters need no locking.
+    /// </summary>
     private Task Verify(string relPath) => WithEngine("Verifying", async (engine, ct) =>
     {
         var sets = VerifyService.SetsUnder(_index!, relPath);
-        var service = new VerifyService(_paride!, engine);
-        int damaged = 0;
-        for (int i = 0; i < sets.Count; i++)
+        int total = sets.Count, done = 0, damaged = 0, parallel = _paride!.Config.EffectiveParallelJobs;
+        var running = new Dictionary<ParSet, double>();
+        var finished = new HashSet<ParSet>();
+
+        void Update()
         {
-            var label = $"Verifying {i + 1} of {sets.Count}: {sets[i].Par2Files[0]}";
-            Status = label;
-            var run = await service.VerifySetAsync(sets[i], ProgressFor(label), ct);
+            ProgressKnown = true;
+            Progress = total == 0 ? 100 : (done * 100 + running.Values.Sum()) / total;
+            Status = $"Verifying {total} set(s), {parallel} at a time: {done} done, {running.Count} running" +
+                     (damaged > 0 ? $", {damaged} damaged" : "");
+        }
+
+        var progress = new Progress<(ParSet Set, Par2Progress Progress)>(x =>
+        {
+            if (finished.Contains(x.Set)) return;
+            running[x.Set] = x.Progress.Phase == "Scanning" ? x.Progress.Percent : 0;
+            Update();
+        });
+
+        Update();
+        await new VerifyService(_paride, engine).VerifyNodeAsync(_index!, relPath, progress, ct, parallel, run =>
+        {
+            finished.Add(run.Set);
+            running.Remove(run.Set);
+            done++;
             if (run.Record.Outcome != VerifyOutcome.Ok) damaged++;
             RebuildTree();
-        }
-        Status = damaged == 0 ? $"Verified {sets.Count} set(s): no damage." : $"Verified {sets.Count} set(s): {damaged} damaged.";
+            Update();
+        });
+        Status = damaged == 0 ? $"Verified {total} set(s): no damage." : $"Verified {total} set(s): {damaged} damaged.";
     });
 
     private Task Repair(string relPath) => WithEngine("Repairing", async (engine, ct) =>

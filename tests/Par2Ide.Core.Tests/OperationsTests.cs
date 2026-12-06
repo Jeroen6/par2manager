@@ -68,7 +68,7 @@ public sealed class OperationsTests
     {
         using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());
         var index = paride.Index();
-        Assert.AreEqual(Health.Dirty, Node(CoverageTree.Build(index, paride.HealthContext()), "photos/a.jpg").Health);
+        Assert.AreEqual(Health.Unverified, Node(CoverageTree.Build(index, paride.HealthContext()), "photos/a.jpg").Health);
 
         var results = await new VerifyService(paride, _engine!).VerifyNodeAsync(index, "photos");
         Assert.AreEqual(1, results.Count);
@@ -114,7 +114,7 @@ public sealed class OperationsTests
         using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());
         File.Delete(P("photos/c.jpg"));
         var index = paride.Index();
-        Assert.AreEqual(Health.Damaged, CoverageTree.Build(index, paride.HealthContext()).Folders["photos"].Health);
+        Assert.AreEqual(Health.Gone, CoverageTree.Build(index, paride.HealthContext()).Folders["photos"].Health);
 
         var repair = await new RepairService(paride, _engine!).RepairSetAsync(index.Sets[0]);
         Assert.IsTrue(repair.Success, repair.Run.Engine.Output);
@@ -124,6 +124,42 @@ public sealed class OperationsTests
         index = paride.Index();
         var c = Node(CoverageTree.Build(index, paride.HealthContext()), "photos/c.jpg");
         Assert.AreEqual(Health.Intact, c.Health);
+    }
+
+    [TestMethod]
+    public async Task Parallel_verifies_record_every_set_once()
+    {
+        // Three more per-file sets next to the folder set: four sets, verified four at a time.
+        foreach (var n in new[] { "a.jpg", "b.jpg", "c.jpg" })
+        {
+            var r = await _engine!.CreateAsync(new Par2CreateRequest
+            {
+                Par2Path = P($"photos/{n}.par2"), BasePath = P("photos"), Files = [P($"photos/{n}")], RedundancyPercent = 10, BlockSize = 4096,
+            });
+            Assert.AreEqual(Par2ExitCode.Success, r.ExitCode, r.Output);
+        }
+        using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());
+        var index = paride.Index();
+        int completed = 0;
+        var results = await new VerifyService(paride, _engine!).VerifyNodeAsync(index, "", parallel: 4,
+            completed: _ => Interlocked.Increment(ref completed));
+
+        Assert.AreEqual(4, results.Count);
+        Assert.AreEqual(4, completed);
+        Assert.IsTrue(results.All(r => r.Record.Outcome == VerifyOutcome.Ok));
+        Assert.AreEqual(4, paride.Store.LatestVerifies().Count);
+        Assert.AreEqual(4, CatalogEvents.ToVerifyRecords(paride.Log.ReadAll().Events).Count());
+        Assert.AreEqual(0, paride.Log.ReadAll().CorruptLines);
+    }
+
+    [TestMethod]
+    public void Parallel_jobs_follow_the_medium()
+    {
+        Assert.AreEqual(2, new RootConfig { Media = StorageMedia.Ssd }.EffectiveParallelJobs);
+        Assert.AreEqual(1, new RootConfig { Media = StorageMedia.Hdd }.EffectiveParallelJobs);
+        Assert.AreEqual(1, new RootConfig { Media = StorageMedia.Network }.EffectiveParallelJobs);
+        Assert.AreEqual(1, new RootConfig { Media = StorageMedia.Unknown }.EffectiveParallelJobs);
+        Assert.AreEqual(4, new RootConfig { Media = StorageMedia.Hdd, ParallelJobs = 4 }.EffectiveParallelJobs);
     }
 
     [TestMethod]

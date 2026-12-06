@@ -41,6 +41,14 @@ public sealed partial class NodeViewModel : ObservableObject
     public required string CheckedExact { get; init; }
     public required NodeAction Action { get; init; }
 
+    // Context menu
+    /// <summary>At least one set covers or names something here.</summary>
+    public required bool CanVerify { get; init; }
+    /// <summary>Something here is damaged or gone.</summary>
+    public required bool CanRepair { get; init; }
+    /// <summary>Some file here has no parity.</summary>
+    public required bool CanCreate { get; init; }
+
     public string KindLabel => IsFolder ? "Folder" : "File";
     public string ActionLabel => Action switch
     {
@@ -84,12 +92,10 @@ public sealed partial class NodeViewModel : ObservableObject
             CheckedExact = !hasCovered ? "—" : f.NeverVerifiedCount > 0
                 ? $"{f.NeverVerifiedCount:N0} file{(f.NeverVerifiedCount == 1 ? "" : "s")} never verified"
                 : Exact(f.OldestVerifiedUtc, "never") + " (oldest)",
-            Action = !f.HasData ? NodeAction.None : f.Health switch
-            {
-                Core.Indexing.Health.Damaged => NodeAction.Repair,
-                Core.Indexing.Health.MissingParity => NodeAction.CreateParity,
-                _ => NodeAction.Verify,
-            },
+            Action = !f.HasData ? NodeAction.None : ActionFor(f.Health),
+            CanVerify = f.CoveredCount > 0 || f.MissingCount > 0,
+            CanRepair = f.DamagedCount > 0 || f.MissingCount > 0,
+            CanCreate = f.NoParityCount > 0,
         };
         foreach (var child in f.Folders.Values.Where(c => c.HasData))
             vm.Children.Add(Folder(child, index, ctx));
@@ -122,14 +128,19 @@ public sealed partial class NodeViewModel : ObservableObject
             MadeExact = set is null ? "—" : Exact(set.CreatedUtcApprox, "—") + " (par2 file date)",
             CheckedExact = set is null ? "—" : verify is null ? "never verified here"
                 : $"{Exact(verify.FinishedUtc, "")} · {verify.Outcome.ToString().ToLowerInvariant()}",
-            Action = f.Health switch
-            {
-                Core.Indexing.Health.Damaged => NodeAction.Repair,
-                Core.Indexing.Health.MissingParity => NodeAction.CreateParity,
-                _ => NodeAction.Verify,
-            },
+            Action = ActionFor(f.Health),
+            CanVerify = set is not null,
+            CanRepair = f.Health is Core.Indexing.Health.Damaged or Core.Indexing.Health.Gone,
+            CanCreate = f.Health == Core.Indexing.Health.NoParity,
         };
     }
+
+    private static NodeAction ActionFor(Health h) => h switch
+    {
+        Core.Indexing.Health.Damaged or Core.Indexing.Health.Gone => NodeAction.Repair,
+        Core.Indexing.Health.NoParity => NodeAction.CreateParity,
+        _ => NodeAction.Verify,
+    };
 
     private static string FolderSummary(FolderNode f, int uncovered, HealthContext ctx)
     {
@@ -139,6 +150,7 @@ public sealed partial class NodeViewModel : ObservableObject
         if (f.MissingCount > 0) parts.Add($"{f.MissingCount:N0} gone from disk");
         if (uncovered > 0) parts.Add($"{uncovered:N0} without parity");
         if (f.ChangedCount > 0) parts.Add($"{f.ChangedCount:N0} changed since their parity was made");
+        if (f.OverdueCount > 0) parts.Add($"{f.OverdueCount:N0} not verified for more than {ctx.VerifyInterval.TotalDays:0} days");
         if (f.NeverVerifiedCount > 0) parts.Add($"{f.NeverVerifiedCount:N0} never verified");
         if (parts.Count == 0)
             return $"All {f.FileCount:N0} files verified within {ctx.VerifyInterval.TotalDays:0} days.";
@@ -150,16 +162,13 @@ public sealed partial class NodeViewModel : ObservableObject
         if (!f.OnDisk) return $"Named by {RootIndexer.FileName(set!.Par2Files[0])} but not on disk. Repair restores it if enough recovery blocks remain.";
         return f.Health switch
         {
-            Core.Indexing.Health.MissingParity => "No par2 set covers this file.",
+            Core.Indexing.Health.NoParity => "No par2 set covers this file.",
             Core.Indexing.Health.Damaged => v is null
                 ? "The last verify found this file damaged."
                 : $"The last verify found {v.DamagedBlocks:N0} bad block{(v.DamagedBlocks == 1 ? "" : "s")} in its set; {v.RecoveryBlocksAvailable:N0} recovery blocks available.",
-            Core.Indexing.Health.Dirty => f.DirtyReason switch
-            {
-                DirtyReason.Changed => "Changed since its parity was made (size or modification time). Verify shows whether that is an edit or damage.",
-                DirtyReason.VerifyOverdue => $"Last verified more than {ctx.VerifyInterval.TotalDays:0} days ago.",
-                _ => "Covered by parity, but never verified here.",
-            },
+            Core.Indexing.Health.Changed => "Changed since its parity was made (size or modification time). Verify shows whether that is an edit or damage.",
+            Core.Indexing.Health.Overdue => $"Last verified {RelativeTime.Format(f.LastVerifiedUtc, ctx.NowUtc)}, more than {ctx.VerifyInterval.TotalDays:0} days ago.",
+            Core.Indexing.Health.Unverified => "Covered by parity, but never verified here.",
             _ => $"Verified {RelativeTime.Format(f.LastVerifiedUtc, ctx.NowUtc)}, no damage.",
         };
     }
@@ -183,9 +192,12 @@ public sealed partial class NodeViewModel : ObservableObject
     public static string Label(Health h) => h switch
     {
         Core.Indexing.Health.Intact => "Intact",
-        Core.Indexing.Health.Dirty => "Dirty",
+        Core.Indexing.Health.Unverified => "Never verified",
+        Core.Indexing.Health.Overdue => "Verify overdue",
+        Core.Indexing.Health.Changed => "Changed",
+        Core.Indexing.Health.NoParity => "No parity",
+        Core.Indexing.Health.Gone => "File gone",
         Core.Indexing.Health.Damaged => "Damaged",
-        Core.Indexing.Health.MissingParity => "Missing parity",
         _ => h.ToString(),
     };
 

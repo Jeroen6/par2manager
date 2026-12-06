@@ -18,7 +18,12 @@ Mock-ups: (link removed) (*Tree view* is the current direction; the
   *Protect all unprotected*.
 - **Tree:** columns *Name*, *Made*, *Checked*. Each row: expand arrow (folders), health icon, name (folders bold,
   files in monospace), made date, last-checked date. Clicking a row selects it; the arrow expands or collapses.
-- **Legend** under the tree with the four icons.
+- **Context menu** on a tree row (right-click selects the row first): *Verify*, *Repair…*, *Create parity…*,
+  *Expand all below*, *Collapse all below*, *Show in file manager*, *Copy path*, *Re-index*. Items that do not apply
+  to the node are disabled, not hidden.
+- **Legend** under the tree with the seven icons.
+- **Status bar:** progress, medium (*Stored on*), *Parallel verifies* (Auto, 1–8). While verifying: "Verifying 12
+  set(s), 2 at a time: 5 done, 2 running".
 - **Detail pane** (right), for the selected node:
   - kind (folder or file) and full path
   - health badge and a one-line summary ("IMG_2041.CR3 has 3 bad blocks; 201 recovery blocks available")
@@ -32,11 +37,19 @@ Mock-ups: (link removed) (*Tree view* is the current direction; the
 | Icon | State | Colour |
 | --- | --- | --- |
 | Filled circle with check | Intact | green |
-| Circle with a spiderweb | Dirty: changed, never verified, or verify overdue | amber |
-| Filled circle with a crack | Damaged, or file gone from disk | red |
-| Dashed empty circle | Missing parity | grey |
+| Ring with a centre dot | Never verified | blue |
+| Circle with a spiderweb | Verify overdue (dust) | amber |
+| Filled circle with Δ | Changed since parity was made | magenta |
+| Dashed empty circle | No parity | grey |
+| Ring with a slash (∅) | File gone from disk | slate |
+| Filled circle with a crack | Damaged | red |
 
-Colours always come with a distinct shape, so the states are told apart without colour.
+One icon and one colour per meaning. Shapes differ as well as colours, so the states are told apart without colour.
+
+## Later: job list
+
+A panel listing queued, running and finished jobs (verify, create, repair) per queue, with progress, result and
+cancel per job. For now the status bar shows one combined line.
 
 ### Dates
 

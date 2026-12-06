@@ -4,25 +4,25 @@ using Par2Ide.Core.Par2;
 namespace Par2Ide.Core.Indexing;
 
 /// <summary>
-/// Health shown as the tree icon. Order is severity: a folder shows the worst of its contents.
+/// Health shown as the tree icon; one meaning per value (doc/ui.md). Order is severity: a folder shows the worst
+/// state of its contents.
 /// </summary>
 public enum Health
 {
+    /// <summary>Verified OK within the interval.</summary>
     Intact = 0,
-    /// <summary>Changed since its parity was made, or not verified within the interval.</summary>
-    Dirty = 1,
+    /// <summary>Covered by parity, never verified here.</summary>
+    Unverified = 1,
+    /// <summary>Last OK verify is older than the interval.</summary>
+    Overdue = 2,
+    /// <summary>Size or modification time changed since its parity was made (edit or damage: verify tells).</summary>
+    Changed = 3,
     /// <summary>No parity covers it.</summary>
-    MissingParity = 2,
-    /// <summary>Last verify found bad blocks, or the file is gone from disk.</summary>
-    Damaged = 3,
-}
-
-public enum DirtyReason
-{
-    None,
-    Changed,
-    NeverVerified,
-    VerifyOverdue,
+    NoParity = 4,
+    /// <summary>A set names it, but it is not on disk.</summary>
+    Gone = 5,
+    /// <summary>The last verify found bad blocks in it.</summary>
+    Damaged = 6,
 }
 
 /// <summary>Inputs for health: verify history and how old a verify may be.</summary>
@@ -50,10 +50,13 @@ public sealed class FolderNode
     public long Bytes { get; internal set; }
     public long CoveredBytes { get; internal set; }
     public int ChangedCount { get; internal set; }
+    /// <summary>Files a set names that are gone from disk.</summary>
     public int MissingCount { get; internal set; }
     public int DamagedCount { get; internal set; }
     public int OverlapCount { get; internal set; }
     public int NeverVerifiedCount { get; internal set; }
+    public int OverdueCount { get; internal set; }
+    public int NoParityCount => FileCount - CoveredCount;
 
     /// <summary>Sets whose index .par2 file lies in this folder or below.</summary>
     public int SetCount { get; internal set; }
@@ -72,7 +75,6 @@ public sealed record FileNode(
     string RelPath,
     long Size,
     Health Health,
-    DirtyReason DirtyReason,
     bool Excluded,
     IReadOnlyList<ParSet> Sets,
     DateTime? LastVerifiedUtc,
@@ -103,7 +105,7 @@ public static class CoverageTree
                 var rel = RootIndexer.Resolve(set.BasePath, m.Name) ?? m.Name;
                 var verified = health.LatestVerifies.TryGetValue(set.RecoverySetId, out var v) ? v.FinishedUtc : (DateTime?)null;
                 Folder(root, RootIndexer.DirName(rel)).Files.Add(
-                    new FileNode(rel, m.Length, Health.Damaged, DirtyReason.None, false, [], verified, set));
+                    new FileNode(rel, m.Length, Health.Gone, false, [], verified, set));
             }
             Folder(root, RootIndexer.DirName(set.Par2Files[0])); // make sure the set's folder exists
         }
@@ -115,13 +117,12 @@ public static class CoverageTree
     private static FileNode Evaluate(FsFile f, IReadOnlyList<ParSet> sets, RootIndex index, HealthContext ctx)
     {
         if (index.Excluded.Contains(f.RelPath))
-            return new FileNode(f.RelPath, f.Size, Health.Intact, DirtyReason.None, true, sets, null);
+            return new FileNode(f.RelPath, f.Size, Health.Intact, true, sets, null);
         if (sets.Count == 0)
-            return new FileNode(f.RelPath, f.Size, Health.MissingParity, DirtyReason.None, false, sets, null);
+            return new FileNode(f.RelPath, f.Size, Health.NoParity, false, sets, null);
 
         // With overlapping sets the best-maintained set counts: one sound set is enough protection.
         Health best = Health.Damaged;
-        DirtyReason bestReason = DirtyReason.None;
         DateTime? bestVerified = null;
         bool first = true;
         foreach (var set in sets)
@@ -129,25 +130,23 @@ public static class CoverageTree
             var member = set.Members.First(m => m.ResolvedRelPath == f.RelPath);
             ctx.LatestVerifies.TryGetValue(set.RecoverySetId, out var v);
             Health h;
-            DirtyReason reason = DirtyReason.None;
             if (v is not null && v.Outcome != VerifyOutcome.Ok && v.DamagedFiles.Contains(f.RelPath)) h = Health.Damaged;
             else if (member.Status == MemberStatus.SizeMismatch
                      || (member.Status == MemberStatus.ModifiedAfterSet && !VerifiedSince(v, f.LastWriteUtc)))
-            { h = Health.Dirty; reason = DirtyReason.Changed; }
-            else if (v is null) { h = Health.Dirty; reason = DirtyReason.NeverVerified; }
-            else if (ctx.NowUtc - v.FinishedUtc > ctx.VerifyInterval) { h = Health.Dirty; reason = DirtyReason.VerifyOverdue; }
+                h = Health.Changed;
+            else if (v is null) h = Health.Unverified;
+            else if (ctx.NowUtc - v.FinishedUtc > ctx.VerifyInterval) h = Health.Overdue;
             else h = Health.Intact;
 
             // Start from "damaged, never verified": the first set always counts, then better health, then a newer verify.
             if (first || h < best || (h == best && v is not null && (bestVerified is null || v.FinishedUtc > bestVerified)))
             {
                 best = h;
-                bestReason = reason;
                 bestVerified = v?.FinishedUtc;
             }
             first = false;
         }
-        return new FileNode(f.RelPath, f.Size, best, bestReason, false, sets, bestVerified);
+        return new FileNode(f.RelPath, f.Size, best, false, sets, bestVerified);
     }
 
     /// <summary>
@@ -184,8 +183,9 @@ public static class CoverageTree
                 else node.NeverVerifiedCount++;
             }
             if (f.Sets.Count > 1) node.OverlapCount++;
-            if (f.DirtyReason == DirtyReason.Changed) node.ChangedCount++;
+            if (f.Health == Health.Changed) node.ChangedCount++;
             if (f.Health == Health.Damaged) node.DamagedCount++;
+            if (f.Health == Health.Overdue) node.OverdueCount++;
         }
 
         foreach (var child in node.Folders.Values)
@@ -201,6 +201,7 @@ public static class CoverageTree
             node.DamagedCount += child.DamagedCount;
             node.OverlapCount += child.OverlapCount;
             node.NeverVerifiedCount += child.NeverVerifiedCount;
+            node.OverdueCount += child.OverdueCount;
             setCount += child.SetCount;
             if (child.OldestSetCreatedUtc is { } c) oldestCreated = Min(oldestCreated, c);
             if (child.OldestVerifiedUtc is { } v) oldestVerified = Min(oldestVerified, v);

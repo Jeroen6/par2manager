@@ -9,7 +9,7 @@ public sealed record SetRunResult(ParSet Set, VerifyRecord Record, Par2RunResult
 
 /// <summary>
 /// Verifies sets with the engine and records the results in the catalog and the event log.
-/// Sets run one after another: one heavy job per physical disk (see doc/spec.md).
+/// How many run at once is the root's <see cref="RootConfig.EffectiveParallelJobs"/> (doc/spec.md).
 /// </summary>
 public sealed class VerifyService(ParideFolder paride, Par2Engine engine)
 {
@@ -22,18 +22,31 @@ public sealed class VerifyService(ParideFolder paride, Par2Engine engine)
         return new SetRunResult(set, record, result);
     }
 
-    /// <summary>Verifies every set covering a file at or below <paramref name="relPath"/> ("" = whole root).</summary>
+    /// <summary>
+    /// Verifies every set covering a file at or below <paramref name="relPath"/> ("" = whole root), at most
+    /// <paramref name="parallel"/> at a time (default: the root's setting). Results come back in path order;
+    /// <paramref name="completed"/> is called as each set finishes.
+    /// </summary>
     public async Task<IReadOnlyList<SetRunResult>> VerifyNodeAsync(RootIndex index, string relPath,
-        IProgress<(ParSet Set, Par2Progress Progress)>? progress = null, CancellationToken ct = default)
+        IProgress<(ParSet Set, Par2Progress Progress)>? progress = null, CancellationToken ct = default,
+        int? parallel = null, Action<SetRunResult>? completed = null)
     {
-        var results = new List<SetRunResult>();
-        foreach (var set in SetsUnder(index, relPath))
+        var sets = SetsUnder(index, relPath);
+        using var slots = new SemaphoreSlim(parallel ?? paride.Config.EffectiveParallelJobs);
+        var tasks = sets.Select(async set =>
         {
-            ct.ThrowIfCancellationRequested();
-            var p = progress is null ? null : new Relay(set, progress);
-            results.Add(await VerifySetAsync(set, p, ct));
-        }
-        return results;
+            await slots.WaitAsync(ct);
+            try
+            {
+                ct.ThrowIfCancellationRequested();
+                var p = progress is null ? null : new Relay(set, progress);
+                var result = await VerifySetAsync(set, p, ct);
+                completed?.Invoke(result);
+                return result;
+            }
+            finally { slots.Release(); }
+        }).ToList();
+        return await Task.WhenAll(tasks);
     }
 
     /// <summary>Sets covering, or naming, a file at or below <paramref name="relPath"/>, in path order.</summary>

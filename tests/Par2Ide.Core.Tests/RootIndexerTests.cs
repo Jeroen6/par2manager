@@ -78,7 +78,7 @@ public sealed class RootIndexerTests
         Assert.AreEqual(MemberStatus.Missing, set.Members.Single(m => m.Name == "lost.dat").Status);
         var gone = _tree.Folders["gone"];
         Assert.AreEqual(1, gone.MissingCount);
-        Assert.AreEqual(Health.Damaged, gone.Health);
+        Assert.AreEqual(Health.Gone, gone.Health);
         Assert.IsFalse(gone.Files.Single(f => f.RelPath == "gone/lost.dat").OnDisk);
     }
 

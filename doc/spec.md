@@ -15,7 +15,7 @@ verify or repair on demand.
 | Tree with health, made and last-checked dates | Headless agent / service on Debian |
 | Create parity per node, or *auto* for everything without parity | Notifications, reports, shell integration |
 | Strategies: per file, per folder (recursive, capped) | Bitrot-versus-edit automatic repair |
-| Verify and repair a node on demand | Second parallel job on NVMe |
+| Verify and repair a node on demand | Job list: queued, running and finished jobs, cancel one |
 | Concurrency by physical disk / server | Incremental re-index (cache parsed par2 files) |
 
 ## The `.paride` folder
@@ -104,10 +104,15 @@ Each file has one health state; a folder shows the worst state below it.
 
 | State | Meaning | Severity |
 | --- | --- | --- |
-| **Damaged** | the last verify listed the file as damaged, or a set names it and it is gone from disk | 3 (worst) |
-| **Missing parity** | no set covers the file | 2 |
-| **Dirty** | changed since its parity was made, never verified, or verify older than the interval (default 90 days) | 1 |
+| **Damaged** | the last verify listed the file as damaged | 6 (worst) |
+| **Gone** | a set names the file but it is not on disk | 5 |
+| **No parity** | no set covers the file | 4 |
+| **Changed** | size differs from the set, or modified after the set was made with no OK verify since | 3 |
+| **Overdue** | last OK verify older than the interval (default 90 days) | 2 |
+| **Unverified** | covered by a set, never verified | 1 |
 | **Intact** | verified OK within the interval | 0 |
+
+One state, one meaning: each has its own icon and colour (see `ui.md`). Folder summaries count each state separately.
 
 - With overlapping sets the best-maintained set counts: one sound set is enough protection.
 - A verify that found damage marks only the files it listed; the other files it checked are intact.
@@ -157,7 +162,7 @@ Rules:
 - Large per-file sets use 2,000–4,000 source blocks, not the maximum (see Memory and I/O).
 - The plan is checked again before writing: a file that disappeared or changed size since planning stops that set.
 - File lists go to the engine on stdin, so a set may hold any number of files.
-- Afterwards the set is indexed with its real creation date and its files show *dirty (never verified)* until the
+- Afterwards the set is indexed with its real creation date and its files show *unverified* until the
   first verify. A `created` event with the new recovery set ID is logged.
 
 ## Storage media and concurrency
@@ -168,7 +173,18 @@ rights needed); Linux reads `/proc/self/mountinfo` and `/sys/dev/block/<dev>/que
 recognised by UNC path, drive type or file system (`cifs`, `nfs`, …). USB enclosures often report the wrong type or
 none, which is why the medium can be changed in the status bar.
 
-**One heavy job (create, verify or repair) at a time per queue; different queues run in parallel.**
+**Create and repair: one job at a time per queue. Verify: as many at a time as the root allows. Different queues run
+in parallel.**
+
+| Medium | Parallel verifies (default) |
+| --- | --- |
+| SSD | 2 |
+| HDD, network, unknown | 1 |
+
+- Verify only reads, and an SSD has no seek penalty, so two verifies keep it busier than one. On a hard disk a second
+  reader only adds seeks.
+- `root.json` key `parallelJobs` (1–8) overrides the default; the status bar sets it ("Parallel verifies: Auto").
+- Each set is still one engine process; the catalog and event log take one writer at a time inside the process.
 
 | Root on | One queue per | Example |
 | --- | --- | --- |
@@ -196,14 +212,15 @@ none, which is why the medium can be changed in the status bar.
 
 ## Verify and repair
 
-- **Verify** per node: a folder verifies every set below it, one job at a time per queue. Each run writes a `verify`
+- **Verify** per node: a folder verifies every set below it, `parallelJobs` sets at a time. The tree updates as
+  each set finishes; progress is the average over all sets. Each run writes a `verify`
   row and an `events.jsonl` line, including the list of damaged or missing files.
 - **Repair** asks first. The engine keeps each damaged original as `<name>.1`; Par2 IDE renames it to
   `<name>.damaged` (`-2`, `-3` … when taken) and gives the repaired file the original's modification time, so it does
   not look edited. `*.damaged` files are excluded from coverage. A `repaired` event and the resulting verify are
   logged.
 - A missing file restored by repair is newer than its set; it still counts as intact because an OK verify checked it
-  afterwards (a modification time newer than the set only makes a file dirty when no OK verify followed it).
+  afterwards (a modification time newer than the set only makes a file *changed* when no OK verify followed it).
 
 ## Open questions
 

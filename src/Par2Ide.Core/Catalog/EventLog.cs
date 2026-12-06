@@ -53,12 +53,18 @@ public sealed class EventLog(string path)
 
     public string Path { get; } = path;
 
+    private readonly Lock _gate = new();
+
+    /// <summary>Thread-safe: parallel verifies append to the same log.</summary>
     public void Append(CatalogEvent e)
     {
         var line = JsonSerializer.Serialize(e, Json) + "\n";
-        // One write call per line with FileShare.Read; WriteThrough so a crash loses at most this line.
-        using var fs = new FileStream(Path, FileMode.Append, FileAccess.Write, FileShare.Read, 4096, FileOptions.WriteThrough);
-        fs.Write(Encoding.UTF8.GetBytes(line));
+        lock (_gate)
+        {
+            // One write call per line with FileShare.Read; WriteThrough so a crash loses at most this line.
+            using var fs = new FileStream(Path, FileMode.Append, FileAccess.Write, FileShare.Read, 4096, FileOptions.WriteThrough);
+            fs.Write(Encoding.UTF8.GetBytes(line));
+        }
     }
 
     public sealed record ReadResult(IReadOnlyList<CatalogEvent> Events, int CorruptLines);

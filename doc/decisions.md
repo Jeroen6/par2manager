@@ -13,7 +13,7 @@
 | 9 | Engine: par2cmdline-turbo, run as a process | Same CLI and format as par2cmdline, much faster; process boundary keeps GPL separate |
 | 10 | Engine vendored as squashed git subtree in `external/`, built from source | Full source in the repo, no submodule, no third-party binaries; no NuGet package exists |
 | 11 | Windows engine build forces toolset v145 | Upstream ParPar projects still target v143 (VS 2022) |
-| 12 | Health states intact / dirty / missing parity / damaged, worst rolls up | Matches the four tree icons; dirty covers changed, never verified and overdue |
+| 12 | ~~Health states intact / dirty / missing parity / damaged~~, replaced by 20 | |
 | 13 | Tree shows node, health icon, relative made/checked dates; details in a side pane | The dense tree with coverage and set columns was too much |
 | 14 | Integration tests create their own par2 fixtures (< 1 MB) | No real user data in tests |
 | 15 | .NET 10, Avalonia for the UI, MSTest | Cross-platform with one C# codebase; matches existing skills |
@@ -21,3 +21,6 @@
 | 17 | A newer mtime is not a change when an OK verify followed it | Restored and touched files would otherwise stay dirty forever |
 | 18 | Oversized folders split into `<Folder>.partN.par2` | The cap must hold even when one folder alone exceeds it |
 | 19 | Engine file lists on stdin (`@`) | A folder set of 10,000 files does not fit a Windows command line |
+| 20 | Seven health states, one icon and colour each: intact, unverified, overdue, changed, no parity, gone, damaged | "Dirty" meant three things and red meant two; each meaning needs its own icon |
+| 21 | Verify runs in parallel per root: 2 on SSD, 1 otherwise, overridable (`parallelJobs`) | Verify only reads; SSDs gain from a second reader, hard disks only seek more. Create and repair stay one at a time |
+| 22 | Tree context menu with disabled (not hidden) items | Actions on any node without selecting and looking for the detail pane; disabled items show what exists |

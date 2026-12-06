@@ -67,8 +67,8 @@ internal static class Program
         Console.WriteLine($"{"",-2}{"Name",-40} {"Made",-14} Checked");
         Print(tree, 0, showFiles, now);
         Console.WriteLine();
-        Console.WriteLine("✓ intact   ~ dirty (changed, or not verified in time)   ✗ damaged or gone   ○ missing parity");
-        return tree.Health == Health.Damaged ? 1 : 0;
+        Console.WriteLine("✓ intact  ? never verified  # verify overdue  Δ changed  ○ no parity  ∅ file gone  ✗ damaged");
+        return tree.Health >= Health.Gone ? 1 : 0;
     }
 
     private static Par2Engine? Engine()
@@ -285,7 +285,7 @@ internal static class Program
             var set = f.MissingFrom ?? f.Sets.FirstOrDefault();
             string fMade = set is null ? "—" : RelativeTime.Format(set.CreatedUtcApprox, now);
             string fChecked = set is null ? "—" : RelativeTime.Format(f.LastVerifiedUtc, now);
-            string note = !f.OnDisk ? "  (gone from disk)" : f.DirtyReason == DirtyReason.Changed ? "  (changed)" : f.Sets.Count > 1 ? "  (in 2+ sets)" : "";
+            string note = f.Sets.Count > 1 ? "  (in 2+ sets)" : "";
             Console.WriteLine($"{Icon(f.Health)} {(pad + "  " + fileName),-40} {fMade,-14} {fChecked}{note}");
         }
     }
@@ -293,15 +293,21 @@ internal static class Program
     private static string Icon(Health h) => h switch
     {
         Health.Intact => "✓",
-        Health.Dirty => "~",
+        Health.Unverified => "?",
+        Health.Overdue => "#",
+        Health.Changed => "Δ",
+        Health.NoParity => "○",
+        Health.Gone => "∅",
         Health.Damaged => "✗",
-        Health.MissingParity => "○",
-        _ => "?",
+        _ => " ",
     };
 
     private static string Label(Health h) => h switch
     {
-        Health.MissingParity => "missing parity",
+        Health.Unverified => "never verified",
+        Health.Overdue => "verify overdue",
+        Health.NoParity => "no parity",
+        Health.Gone => "file gone",
         _ => h.ToString().ToLowerInvariant(),
     };
 

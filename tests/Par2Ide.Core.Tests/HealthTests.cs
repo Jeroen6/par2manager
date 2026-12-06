@@ -45,11 +45,10 @@ public sealed class HealthTests
     public void Without_verifies_covered_files_are_dirty()
     {
         var t = Tree();
-        Assert.AreEqual(Health.Dirty, File(t, "video/movie.bin").Health);
-        Assert.AreEqual(DirtyReason.NeverVerified, File(t, "video/movie.bin").DirtyReason);
-        Assert.AreEqual(Health.MissingParity, File(t, "loose/new.bin").Health);
-        Assert.AreEqual(Health.Damaged, File(t, "gone/lost.dat").Health);
-        Assert.AreEqual(Health.Damaged, t.Health);
+        Assert.AreEqual(Health.Unverified, File(t, "video/movie.bin").Health);
+        Assert.AreEqual(Health.NoParity, File(t, "loose/new.bin").Health);
+        Assert.AreEqual(Health.Gone, File(t, "gone/lost.dat").Health);
+        Assert.AreEqual(Health.Gone, t.Health, "worst state below the root");
     }
 
     [TestMethod]
@@ -58,8 +57,8 @@ public sealed class HealthTests
         var t = Tree(Ok("video/movie.bin.par2", Now.AddDays(-3)), Ok("music/music.par2", Now.AddDays(-100)));
         Assert.AreEqual(Health.Intact, File(t, "video/movie.bin").Health);
         Assert.AreEqual(Health.Intact, t.Folders["video"].Health);
-        Assert.AreEqual(Health.Dirty, File(t, "music/A/x.mp3").Health);
-        Assert.AreEqual(DirtyReason.VerifyOverdue, File(t, "music/A/x.mp3").DirtyReason);
+        Assert.AreEqual(Health.Overdue, File(t, "music/A/x.mp3").Health);
+        Assert.AreEqual(3, t.Folders["music"].OverdueCount);
         Assert.AreEqual(Now.AddDays(-100), t.Folders["music"].OldestVerifiedUtc);
     }
 
@@ -80,8 +79,16 @@ public sealed class HealthTests
     public void Changed_file_is_dirty_even_after_an_ok_verify()
     {
         var t = Tree(Ok("changed/grown.dat.par2", Now));
-        Assert.AreEqual(Health.Dirty, File(t, "changed/grown.dat").Health);
-        Assert.AreEqual(DirtyReason.Changed, File(t, "changed/grown.dat").DirtyReason);
+        Assert.AreEqual(Health.Changed, File(t, "changed/grown.dat").Health);
+    }
+
+    [TestMethod]
+    public void Severity_order_puts_damage_first()
+    {
+        Health[] order = [Health.Intact, Health.Unverified, Health.Overdue, Health.Changed, Health.NoParity, Health.Gone, Health.Damaged];
+        CollectionAssert.AreEqual(order, Enum.GetValues<Health>().OrderBy(h => (int)h).ToArray());
+        var damaged = new VerifyRecord(Id("photos/photos.par2"), Now, Now, VerifyOutcome.Damaged, 1, 10, ["photos/b.jpg"]);
+        Assert.AreEqual(Health.Damaged, Tree(damaged).Health, "damage outranks a gone file elsewhere");
     }
 
     [TestMethod]
