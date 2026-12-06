@@ -1,7 +1,9 @@
 using Par2Ide.Core.Catalog;
 using Par2Ide.Core.Engine;
 using Par2Ide.Core.Indexing;
+using Par2Ide.Core.Jobs;
 using Par2Ide.Core.Operations;
+using Par2Ide.Core.Planning;
 
 namespace Par2Ide.Core.Tests;
 
@@ -212,6 +214,33 @@ public sealed class OperationsTests
     }
 
     [TestMethod]
+    public async Task Jobs_verify_report_damage_repair_and_create()
+    {
+        using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());
+        Rot("photos/b.jpg");
+        var set = paride.Index().Sets.Single();
+        using var queue = new JobQueue(() => 2);
+
+        var verify = queue.Verify(paride, _engine!, set);
+        await queue.WhenIdleAsync();
+        Assert.AreEqual(JobState.Succeeded, verify.State);
+        Assert.IsTrue(verify.Attention);
+        StringAssert.Contains(verify.Result, "repairable");
+
+        var repair = queue.Repair(paride, _engine!, set, keepOriginals: true);
+        await queue.WhenIdleAsync();
+        Assert.AreEqual(JobState.Succeeded, repair.State, repair.Result);
+        StringAssert.Contains(repair.Result, "photos/b.jpg");
+
+        File.WriteAllBytes(P("photos/new.bin"), new byte[50_000]);
+        var plan = new CreatePlanner(paride.Config).Plan(paride.Index(), "photos/new.bin");
+        var create = queue.Create(paride, _engine!, plan.Sets.Single(), plan);
+        await queue.WhenIdleAsync();
+        Assert.AreEqual(JobState.Succeeded, create.State, create.Result);
+        Assert.IsTrue(File.Exists(P("photos/new.bin.par2")));
+    }
+
+    [TestMethod]
     public async Task Parallel_verifies_record_every_set_once()
     {
         // Three more per-file sets next to the folder set: four sets, verified four at a time.
@@ -257,3 +286,4 @@ public sealed class OperationsTests
         Assert.AreEqual(0, VerifyService.SetsUnder(index, "photo").Count);
     }
 }
+

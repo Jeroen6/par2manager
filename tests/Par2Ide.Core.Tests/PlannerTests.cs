@@ -428,6 +428,26 @@ public sealed class CreateServiceTests
     }
 
     [TestMethod]
+    public async Task A_cancelled_create_leaves_no_par2_files()
+    {
+        var big = Path.Combine(_root, "video", "big.bin");
+        var bytes = new byte[64 << 20];
+        new Random(5).NextBytes(bytes);
+        File.WriteAllBytes(big, bytes);
+        using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());
+        var plan = new CreatePlanner(paride.Config with { RedundancyPercent = 20 }).Plan(paride.Index(), "video/big.bin");
+        using var cts = new CancellationTokenSource();
+        var progress = new Progress<Par2Progress>(_ => cts.Cancel()); // cancel at the first progress report
+        try
+        {
+            await new CreateService(paride, _engine!).CreateSetAsync(plan.Sets.Single(), plan, progress, cts.Token);
+            Assert.Inconclusive("the engine finished before it could be cancelled");
+        }
+        catch (OperationCanceledException) { }
+        Assert.AreEqual(0, Directory.GetFiles(Path.Combine(_root, "video"), "big.bin*.par2").Length);
+    }
+
+    [TestMethod]
     public async Task Stale_plan_is_refused()
     {
         using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());

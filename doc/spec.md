@@ -15,7 +15,7 @@ verify or repair on demand.
 | Tree with health, made and last-checked dates | Headless agent / service on Debian |
 | Create parity per node, or *auto* for everything without parity | Notifications, reports, shell integration |
 | Strategies: auto, per folder, per subfolder, per file (all capped) | Bitrot-versus-edit automatic repair |
-| Verify and repair a node on demand | Job list: queued, running and finished jobs, cancel one |
+| Verify and repair a node on demand | Job history across sessions |
 | Concurrency by physical disk / server | Incremental re-index (cache parsed par2 files) |
 
 ## The `.paride` folder
@@ -253,6 +253,10 @@ in parallel.**
   reader only adds seeks.
 - `root.json` key `parallelJobs` (1–8) overrides the default; the status bar sets it ("Parallel verifies: Auto").
 - Each set is still one engine process; the catalog and event log take one writer at a time inside the process.
+- **Job queue** (`Par2Ide.Core.Jobs.JobQueue`, one per open root): one job per set. Jobs start in queue order;
+  verifies run up to `parallelJobs` at a time, create and repair run alone. A job at the head that cannot start
+  waits, and so do the jobs behind it, so later verifies never starve a create. A running job is cancelled by
+  killing its engine process; a cancelled or failed create removes the par2 files it wrote.
 
 | Root on | One queue per | Example |
 | --- | --- | --- |

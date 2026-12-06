@@ -46,22 +46,18 @@ Mock-ups: (link removed) (*Tree view* is the current direction; the
 
 One icon and one colour per meaning. Shapes differ as well as colours, so the states are told apart without colour.
 
-## Later: job list
+## Jobs
 
-A panel listing queued, running and finished jobs (verify, create, repair) per queue, with progress, result and
-cancel per job. For now the status bar shows one combined line.
+Verify, create and repair add jobs to the root's queue instead of blocking the window; the tree stays usable and
+updates as each verify ends (after creates and repairs the root is re-indexed once none is left).
 
-### Dates
-
-| Value | Tree shows |
-| --- | --- |
-| same day | today |
-| 1 day | yesterday |
-| < 14 days | N days ago |
-| < 60 days | N weeks ago |
-| < 24 months | N months ago |
-| otherwise | N years ago |
-| no value | never (checked) or — (no parity) |
+- **Status bar:** a *Jobs* toggle with a summary ("Jobs: 2 running · 14 queued · 1 needs attention").
+- **Panel** above the status bar, opened when work is queued: one row per job with kind, par2 file, state
+  (*Queued*, *Scanning 42%*, *Done*, *Needs attention*, *Failed*, *Cancelled*), a progress bar while running, the
+  result line ("3 blocks damaged, 82 recovery blocks: repairable.", "Repaired photos/b.jpg; originals kept as
+  .damaged.") with its duration, and ✕ to cancel. *Cancel all*, *Clear finished*, *Hide*.
+- The same set is never queued twice for the same job kind.
+- Opening another root while jobs are active asks first; closing the app cancels them.
 
 ## Create parity: plan preview
 

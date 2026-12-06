@@ -5,6 +5,7 @@ using Par2Ide.Catalog.Sqlite;
 using Par2Ide.Core.Catalog;
 using Par2Ide.Core.Engine;
 using Par2Ide.Core.Indexing;
+using Par2Ide.Core.Jobs;
 using Par2Ide.Core.Operations;
 using Par2Ide.Core.Planning;
 
@@ -19,6 +20,11 @@ public sealed partial class MainViewModel : ObservableObject
     private ParideFolder? _paride;
     private RootIndex? _index;
     private CancellationTokenSource? _cts;
+    private JobQueue? _queue;
+    private bool _reindexAfterJobs;
+
+    /// <summary>The job list of the open root.</summary>
+    [ObservableProperty] private JobsViewModel? _jobs;
 
     [ObservableProperty] private string? _rootPath;
     [ObservableProperty] private string _rootTitle = "No root open";
@@ -74,6 +80,9 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task OpenRootAsync(string path)
     {
         if (IsBusy) return;
+        if (Jobs is { HasActive: true } && Confirm is not null &&
+            !await Confirm("Open another root", "Jobs are still running or queued for this root. Cancel them and open the other root?"))
+            return;
         Close();
         await Run($"Opening {path}", async ct =>
         {
@@ -89,6 +98,9 @@ public sealed partial class MainViewModel : ObservableObject
                 _ => paride.IsFallbackLocation ? $"Root is read-only; catalog kept in {paride.Directory}." : "",
             };
             (Settings.Load() with { LastRoot = paride.RootPath }).Save();
+            // One queue per root: the root is one disk or server (doc/spec.md, Concurrency).
+            _queue = new JobQueue(() => _paride?.Config.EffectiveParallelJobs ?? 1);
+            Jobs = new JobsViewModel(_queue, OnJobFinished);
             OnPropertyChanged(nameof(HasRoot));
             OnPropertyChanged(nameof(CanAct));
             await ReindexCore(ct);
@@ -225,77 +237,41 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void Cancel() => _cts?.Cancel();
 
-    /// <summary>
-    /// Verifies the sets under a path, as many at a time as the root allows. Progress is the average over all sets;
-    /// the tree updates as each set finishes. Continuations run on the UI thread, so the counters need no locking.
-    /// </summary>
-    private Task Verify(string relPath) => WithEngine("Verifying", async (engine, ct) =>
+    /// <summary>Queues a verify per set under a path; the queue runs as many at a time as the root allows.</summary>
+    private Task Verify(string relPath)
     {
+        if (Ready() is not { } engine) return Task.CompletedTask;
         var sets = VerifyService.SetsUnder(_index!, relPath);
-        int total = sets.Count, done = 0, damaged = 0, parallel = _paride!.Config.EffectiveParallelJobs;
-        var running = new Dictionary<ParSet, double>();
-        var finished = new HashSet<ParSet>();
+        foreach (var set in sets) _queue!.Verify(_paride!, engine, set);
+        Queued(sets.Count, "verify", "verifies");
+        return Task.CompletedTask;
+    }
 
-        void Update()
-        {
-            ProgressKnown = true;
-            Progress = total == 0 ? 100 : (done * 100 + running.Values.Sum()) / total;
-            Status = $"Verifying {total} set(s), {parallel} at a time: {done} done, {running.Count} running" +
-                     (damaged > 0 ? $", {damaged} damaged" : "");
-        }
-
-        var progress = new Progress<(ParSet Set, Par2Progress Progress)>(x =>
-        {
-            if (finished.Contains(x.Set)) return;
-            running[x.Set] = x.Progress.Phase == "Scanning" ? x.Progress.Percent : 0;
-            Update();
-        });
-
-        Update();
-        await new VerifyService(_paride, engine).VerifyNodeAsync(_index!, relPath, progress, ct, parallel, run =>
-        {
-            finished.Add(run.Set);
-            running.Remove(run.Set);
-            done++;
-            if (run.Record.Outcome != VerifyOutcome.Ok) damaged++;
-            RebuildTree();
-            Update();
-        });
-        Status = damaged == 0 ? $"Verified {total} set(s): no damage." : $"Verified {total} set(s): {damaged} damaged.";
-    });
-
-    private Task Repair(string relPath) => WithEngine("Repairing", async (engine, ct) =>
+    /// <summary>Opens the repair dialog (which checks the sets first), then queues a repair per chosen set.</summary>
+    private async Task Repair(string relPath)
     {
+        if (Ready() is not { } engine) return;
         var sets = RepairAssessor.DamagedSetsUnder(_index!, relPath, _paride!.Store.LatestVerifies());
         if (sets.Count == 0) { Status = "Nothing known to be damaged here; verify first."; return; }
         if (ShowRepair is null) return;
-        Status = "Repair: checking the damaged sets…";
         var dialog = new RepairViewModel(_paride, engine, sets);
         var choice = await ShowRepair(dialog);
         if (dialog.Checked) RebuildTree();
         if (choice is null || choice.Sets.Count == 0) { Status = "Repair cancelled."; return; }
-        sets = choice.Sets;
+        foreach (var set in choice.Sets) _queue!.Repair(_paride, engine, set, choice.KeepOriginals);
+        Queued(choice.Sets.Count, "repair", "repairs");
+    }
 
-        var service = new RepairService(_paride, engine);
-        int ok = 0;
-        foreach (var set in sets)
-        {
-            var label = $"Repairing {set.Par2Files[0]}";
-            Status = label;
-            if ((await service.RepairSetAsync(set, ProgressFor(label), ct, choice.KeepOriginals)).Success) ok++;
-        }
-        await ReindexCore(ct);
-        Status = ok == sets.Count ? $"Repaired {ok} set(s)." : $"Repaired {ok} of {sets.Count} set(s); see the log for the rest.";
-    });
-
-    private Task CreateParity(string relPath, PlanMode? mode = null) => WithEngine("Planning", async (engine, ct) =>
+    /// <summary>Plans (with the preview), then queues a create per planned set.</summary>
+    private async Task CreateParity(string relPath, PlanMode? mode = null)
     {
+        if (Ready() is not { } engine) return;
         var config = _paride!.Config;
         bool Exists(string rel) => File.Exists(Path.Combine(_paride.RootPath, rel));
         var scopeFolder = _index!.Files.ContainsKey(relPath) ? RootIndexer.DirName(relPath) : relPath;
         var options = new CreatePlanner(config, Exists).OptionsFor(scopeFolder); // the folder's rule, else the default
         if (mode is { } m) options = options with { Mode = m };
-        if (!_index!.Uncovered.Any(f => relPath.Length == 0 || f.RelPath == relPath || f.RelPath.StartsWith(relPath + "/", StringComparison.Ordinal)))
+        if (!_index.Uncovered.Any(f => relPath.Length == 0 || f.RelPath == relPath || f.RelPath.StartsWith(relPath + "/", StringComparison.Ordinal)))
         {
             Status = "Every file here already has parity.";
             return;
@@ -303,49 +279,55 @@ public sealed partial class MainViewModel : ObservableObject
         CreatePlan? plan = new CreatePlanner(config, Exists).Plan(_index, relPath, options);
         if (ConfirmPlan is not null)
         {
-            IsBusy = false; // the dialog is interactive
             var preview = new PlanViewModel(_index, relPath, config, Exists, options, Media.ToString());
             plan = await ConfirmPlan(preview);
-            IsBusy = true;
             if (plan is null) { Status = "Create cancelled."; return; }
             if (preview is { Remember: true, ScopeFolder: { } folder }) RememberStrategy(folder, preview.Options);
         }
 
-        var service = new CreateService(_paride, engine);
-        if (service.SpaceLeftAfter(plan) is < 0 and var left)
+        if (new CreateService(_paride, engine).SpaceLeftAfter(plan) is < 0 and var left)
         {
             Status = $"Not enough free space for this plan: {NodeViewModel.Bytes(-left)} short.";
             return;
         }
-        int failed = 0;
-        for (int i = 0; i < plan.Sets.Count; i++)
-        {
-            var label = $"Creating {i + 1} of {plan.Sets.Count}: {plan.Sets[i].Par2Path}";
-            Status = label;
-            if (!(await service.CreateSetAsync(plan.Sets[i], plan, ProgressFor(label), ct)).Success) failed++;
-        }
-        await ReindexCore(ct);
-        Status = failed == 0 ? $"Created {plan.Sets.Count} set(s). Verify them to mark them intact." : $"{failed} of {plan.Sets.Count} set(s) failed.";
-    });
-
-    private Task WithEngine(string what, Func<Par2Engine, CancellationToken, Task> work)
-    {
-        if (_paride is null || _index is null) return Task.CompletedTask;
-        var engine = Engine();
-        if (engine is null)
-        {
-            Status = "The par2 engine was not found. Build it with tools/build-par2, or set its path in settings.json.";
-            return Task.CompletedTask;
-        }
-        return Run(what, ct => work(engine, ct));
+        foreach (var set in plan.Sets) _queue!.Create(_paride, engine, set, plan);
+        Queued(plan.Sets.Count, "create", "creates");
     }
 
-    private IProgress<Par2Progress> ProgressFor(string label) => new Progress<Par2Progress>(p =>
+    /// <summary>The engine, when a root is open and indexed; otherwise says why not.</summary>
+    private Par2Engine? Ready()
     {
-        ProgressKnown = true;
-        Progress = p.Percent;
-        Status = $"{label} · {p.Phase} {p.Percent:0}%";
-    });
+        if (_paride is null || _index is null || _queue is null) return null;
+        if (Engine() is { } engine) return engine;
+        Status = "The par2 engine was not found. Build it with tools/build-par2, or set its path in settings.json.";
+        return null;
+    }
+
+    private void Queued(int count, string one, string many)
+    {
+        if (count == 0) { Status = "No par2 sets here."; return; }
+        Status = $"Queued {count} {(count == 1 ? one : many)}.";
+        Jobs!.IsOpen = true;
+    }
+
+    /// <summary>
+    /// A job ended. A verify only changes health, so the tree is rebuilt; create and repair change files, so the
+    /// root is re-indexed once no create or repair is left in the queue.
+    /// </summary>
+    private void OnJobFinished(Job job)
+    {
+        if (job.Kind == JobKind.Verify)
+        {
+            RebuildTree();
+            return;
+        }
+        _reindexAfterJobs = true;
+        if (_queue is not null && !_queue.Jobs.Any(j => !j.IsFinished && j.IsExclusive) && !IsBusy)
+        {
+            _reindexAfterJobs = false;
+            _ = Run("Indexing", ReindexCore);
+        }
+    }
 
     private async Task Run(string what, Func<CancellationToken, Task> work)
     {
@@ -375,12 +357,21 @@ public sealed partial class MainViewModel : ObservableObject
             _cts.Dispose();
             _cts = null;
         }
+        // A create or repair finished while indexing: index once more.
+        if (_reindexAfterJobs && _queue is not null && !_queue.Jobs.Any(j => !j.IsFinished && j.IsExclusive))
+        {
+            _reindexAfterJobs = false;
+            await Run("Indexing", ReindexCore);
+        }
     }
 
     /// <summary>Closes the root; a healthy catalog is backed up.</summary>
     public void Close()
     {
         _cts?.Cancel();
+        _queue?.Dispose(); // cancels queued and running jobs
+        _queue = null;
+        Jobs = null;
         _paride?.Dispose();
         _paride = null;
         _index = null;

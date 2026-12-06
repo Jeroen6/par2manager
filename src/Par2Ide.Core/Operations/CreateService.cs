@@ -51,7 +51,32 @@ public sealed class CreateService(ParideFolder paride, Par2Engine engine)
             if (info.Length != f.Size) return new CreatedSet(set, empty, null, $"{f.RelPath} changed size since planning");
         }
 
-        var result = await engine.CreateAsync(new Par2CreateRequest
+        // par2 files of this set that exist before the run; anything new is ours to remove if the run fails.
+        var dir = Path.GetDirectoryName(par2)!;
+        var stem = Path.GetFileNameWithoutExtension(par2);
+        string[] Ours() => Directory.Exists(dir)
+            ? Directory.GetFiles(dir, stem + ".*par2").Where(f => f == par2 || Path.GetFileName(f).StartsWith(stem + ".vol", StringComparison.Ordinal)).ToArray()
+            : [];
+        var before = new HashSet<string>(Ours());
+        void RemovePartial()
+        {
+            foreach (var f in Ours().Where(f => !before.Contains(f)))
+                try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+
+        Par2RunResult result;
+        try
+        {
+            result = await RunEngineAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            RemovePartial(); // a cancelled create leaves no half-written set behind
+            throw;
+        }
+        if (result.ExitCode != Par2ExitCode.Success) RemovePartial();
+
+        Task<Par2RunResult> RunEngineAsync() => engine.CreateAsync(new Par2CreateRequest
         {
             Par2Path = par2,
             BasePath = Abs(set.BaseFolder),

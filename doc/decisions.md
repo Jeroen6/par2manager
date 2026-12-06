@@ -36,3 +36,5 @@
 | 32 | Explicit strategies keep folders together; only Auto applies size limits | A season folder of REMUX episodes (130 GB) must be one set when the user asks per folder; only PAR2's block limit may split |
 | 33 | Auto: pack small folders up to a 512 MB merge target; a folder over 16 GB gets a set per file. Replaces the per-file size rule and the 8 GB cap | Folder size, not file size, decides: a movie folder (one large file and subtitles) is one set, a 130 GB season is per episode, and many small folders end up in a few reasonably sized sets |
 | 34 | Strategy diagram as a skeleton tree: placeholder bars, no names, no size column | Names were read instead of the structure; without them only the coloured par2 rows stand out |
+| 35 | Job queue per root, strict order, verifies parallel and create/repair exclusive | The window stays usable during hours of work; strict order keeps creates from being starved; one queue per root matches one disk or server |
+| 36 | A cancelled or failed create removes the par2 files it wrote | A half-written set would show up as a broken set at the next index |

@@ -1,0 +1,45 @@
+using Par2Ide.Core.Catalog;
+using Par2Ide.Core.Engine;
+using Par2Ide.Core.Indexing;
+using Par2Ide.Core.Operations;
+using Par2Ide.Core.Planning;
+
+namespace Par2Ide.Core.Jobs;
+
+/// <summary>Queue helpers: one job per par2 set, with a one-line result for the job list.</summary>
+public static class ParityJobs
+{
+    public static Job Verify(this JobQueue queue, ParideFolder paride, Par2Engine engine, ParSet set) =>
+        queue.Enqueue(JobKind.Verify, set.Par2Files[0], async ctx =>
+        {
+            var r = (await new VerifyService(paride, engine).VerifySetAsync(set, ctx.Progress, ctx.Token)).Record;
+            return r.Outcome switch
+            {
+                VerifyOutcome.Ok => JobOutcome.Ok("No damage."),
+                VerifyOutcome.Damaged => new JobOutcome(
+                    $"{Blocks(r.DamagedBlocks)} damaged, {r.RecoveryBlocksAvailable:N0} recovery blocks: " +
+                    (r.DamagedBlocks <= r.RecoveryBlocksAvailable ? "repairable." : "not repairable."), Attention: true),
+                _ => new JobOutcome("The engine could not verify this set.", Failed: true),
+            };
+        }, target: set.RecoverySetId.ToString());
+
+    public static Job Create(this JobQueue queue, ParideFolder paride, Par2Engine engine, PlannedSet set, CreatePlan plan) =>
+        queue.Enqueue(JobKind.Create, set.Par2Path, async ctx =>
+        {
+            var c = await new CreateService(paride, engine).CreateSetAsync(set, plan, ctx.Progress, ctx.Token);
+            return c.Success
+                ? JobOutcome.Ok($"{set.Files.Count:N0} file{(set.Files.Count == 1 ? "" : "s")}, {set.RecoveryBlocks:N0} recovery blocks.")
+                : new JobOutcome(c.Problem ?? $"par2 failed ({c.Engine.ExitCode}).", Failed: true);
+        }, target: set.Par2Path);
+
+    public static Job Repair(this JobQueue queue, ParideFolder paride, Par2Engine engine, ParSet set, bool keepOriginals) =>
+        queue.Enqueue(JobKind.Repair, set.Par2Files[0], async ctx =>
+        {
+            var o = await new RepairService(paride, engine).RepairSetAsync(set, ctx.Progress, ctx.Token, keepOriginals);
+            if (!o.Success) return new JobOutcome("Repair did not complete; the set is still damaged.", Failed: true);
+            var what = o.Repaired.Count == 1 ? o.Repaired[0] : $"{o.Repaired.Count} files";
+            return JobOutcome.Ok(o.KeptOriginals.Count > 0 ? $"Repaired {what}; originals kept as .damaged." : $"Repaired {what}.");
+        }, target: set.RecoverySetId.ToString());
+
+    private static string Blocks(int n) => n == 1 ? "1 block" : $"{n:N0} blocks";
+}
