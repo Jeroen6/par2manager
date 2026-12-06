@@ -75,7 +75,7 @@ public sealed class CreatePlannerTests
         var plan = Planner().Plan(Index([.. files]));
 
         Assert.IsTrue(plan.Sets.All(s => s.DataBytes <= 8 * GB), "every folder set within 8 GB");
-        Assert.IsTrue(plan.Sets.All(s => s.SourceBlocks <= CreatePlanner.MaxSourceBlocks));
+        Assert.IsTrue(plan.Sets.All(s => s.SourceBlocks <= CreatePlanner.Par2MaxSourceBlocks));
         Assert.AreEqual(36, plan.FileCount, "every file planned once");
         Assert.AreEqual(36, plan.Sets.SelectMany(s => s.Files).Select(f => f.RelPath).Distinct().Count(), "no overlap");
         // lib/big is split into numbered parts.
@@ -147,30 +147,19 @@ public sealed class CreatePlannerTests
         CollectionAssert.AreEquivalent(new[]
         {
             "photos/photos.par2", "photos/2017/2017.par2", "photos/2018/2018.par2", "photos/2018/raw/raw.par2",
-            "photos/2018/video.mp4.par2",
         }, Paths(plan));
-        CollectionAssert.AreEqual(new[] { "photos/2018/c.jpg", "photos/2018/e.jpg" }, FilesOf(plan, "photos/2018/2018.par2"),
-            "own files only: raw/ is not merged in, the large video has its own set");
-    }
-
-    [TestMethod]
-    public void Per_folder_can_keep_large_files_in_their_folder_set()
-    {
-        var plan = Planner().Plan(Photos(), "photos", new PlanOptions { Mode = PlanMode.PerFolder, LargeFilesSeparate = false });
-        CollectionAssert.Contains(FilesOf(plan, "photos/2018/2018.par2"), "photos/2018/video.mp4");
+        CollectionAssert.AreEqual(new[] { "photos/2018/c.jpg", "photos/2018/e.jpg", "photos/2018/video.mp4" },
+            FilesOf(plan, "photos/2018/2018.par2"), "own files only, the large video included: raw/ is not merged in");
     }
 
     [TestMethod]
     public void Per_subfolder_makes_one_set_per_subtree_plus_one_for_loose_files()
     {
         var plan = Planner().Plan(Photos(), "photos", new PlanOptions { Mode = PlanMode.PerSubfolder });
-        CollectionAssert.AreEquivalent(new[]
-        {
-            "photos/photos.par2", "photos/2017/2017.par2", "photos/2018/2018.par2", "photos/2018/video.mp4.par2",
-        }, Paths(plan));
+        CollectionAssert.AreEquivalent(new[] { "photos/photos.par2", "photos/2017/2017.par2", "photos/2018/2018.par2" }, Paths(plan));
         CollectionAssert.AreEqual(new[] { "photos/loose1.txt", "photos/loose2.txt" }, FilesOf(plan, "photos/photos.par2"));
-        CollectionAssert.AreEqual(new[] { "photos/2018/c.jpg", "photos/2018/e.jpg", "photos/2018/raw/d.cr3", "photos/2018/raw/f.cr3" },
-            FilesOf(plan, "photos/2018/2018.par2"), "the whole subtree, raw/ included");
+        CollectionAssert.AreEqual(new[] { "photos/2018/c.jpg", "photos/2018/e.jpg", "photos/2018/raw/d.cr3", "photos/2018/raw/f.cr3", "photos/2018/video.mp4" },
+            FilesOf(plan, "photos/2018/2018.par2"), "the whole subtree, raw/ and the large video included");
     }
 
     [TestMethod]
@@ -200,21 +189,48 @@ public sealed class CreatePlannerTests
         Assert.AreEqual("p/project-1", plan.Sets[0].BaseFolder);
     }
 
-    [TestMethod]
-    public void Per_subfolder_over_the_cap_splits_along_subfolders()
+    /// <summary>A series: ten season folders of large episodes, 130 GB each.</summary>
+    private static RootIndex Series()
     {
         var files = new List<(string, long)>();
-        foreach (var shoot in new[] { "s1", "s2", "s3" })
-            for (int i = 0; i < 10; i++) files.Add(($"lib/2020/{shoot}/f{i}.raw", 300 * MB)); // 3 GB per shoot, 9 GB in 2020
-        files.Add(("lib/2021/x.raw", 300 * MB));
-        var plan = Planner().Plan(Index([.. files]), "lib", new PlanOptions { Mode = PlanMode.PerSubfolder });
-        Assert.IsTrue(plan.Sets.All(s => s.DataBytes <= 8 * GB));
-        Assert.AreEqual(31, plan.FileCount);
-        // 2020 does not fit: two shoots merge, the third is a set of its own; every set holds whole shoots.
-        var in2020 = plan.Sets.Where(s => s.Files[0].RelPath.StartsWith("lib/2020/")).ToList();
-        Assert.AreEqual(2, in2020.Count);
-        foreach (var set in in2020)
-            Assert.IsTrue(set.Files.GroupBy(f => f.RelPath.Split('/')[2]).All(g => g.Count() == 10), "no shoot split");
+        for (int s = 1; s <= 10; s++)
+        {
+            var season = $"Series.S{s:00}.1080p";
+            for (int e = 1; e <= 22; e++) files.Add(($"{season}/Series.S{s:00}E{e:00}.mkv", 6 * GB));
+            files.Add(($"{season}/info.txt", 31));
+        }
+        return Index([.. files]);
+    }
+
+    [TestMethod]
+    [DataRow(PlanMode.PerFolder, 1)]
+    [DataRow(PlanMode.PerSubfolder, 1)]
+    public void One_set_per_season_folder_however_large(PlanMode mode, int depth)
+    {
+        var plan = Planner().Plan(Series(), "", new PlanOptions { Mode = mode, Depth = depth });
+        Assert.AreEqual(10, plan.Sets.Count, "the cap and the large-file split are for Auto only");
+        var s01 = plan.Sets.Single(s => s.BaseFolder.Contains(".S01."));
+        Assert.AreEqual($"{s01.BaseFolder}/{s01.BaseFolder}.par2", s01.Par2Path);
+        Assert.AreEqual(23, s01.Files.Count);
+        Assert.IsTrue(s01.SourceBlocks is <= CreatePlanner.Par2MaxSourceBlocks and > 32_700, $"as many blocks as PAR2 allows: {s01.SourceBlocks}");
+        Assert.IsTrue(s01.BlockSize is > 4 * MB and < 5 * MB, $"132 GB in 32,768 blocks: {s01.BlockSize}");
+        Assert.AreEqual((int)Math.Ceiling(s01.SourceBlocks * 0.0025), s01.RecoveryBlocks);
+    }
+
+    [TestMethod]
+    public void Auto_still_caps_and_splits_large_files()
+    {
+        Assert.AreEqual(220 + 1, Planner().Plan(Series(), "").Sets.Count, "every episode alone, the ten info.txt merged");
+        var oneSet = Planner().Plan(Series(), "", new PlanOptions { LargeFilesSeparate = false });
+        Assert.IsTrue(oneSet.Sets.All(s => s.DataBytes <= 8 * GB || s.Files.Count == 1), "Auto merges within the cap");
+    }
+
+    [TestMethod]
+    public void Depth_zero_is_the_chosen_folder_as_one_set()
+    {
+        var plan = Planner().Plan(Photos(), "photos/2018", new PlanOptions { Mode = PlanMode.PerSubfolder, Depth = 0 });
+        Assert.AreEqual("photos/2018/2018.par2", plan.Sets.Single().Par2Path);
+        Assert.AreEqual(5, plan.Sets.Single().Files.Count);
     }
 
     private static RootIndex Video() => Index(
@@ -253,7 +269,7 @@ public sealed class CreatePlannerTests
         var planner = new CreatePlanner(new RootConfig { FolderRules = VideoRules });
         Assert.AreEqual(new PlanOptions { Mode = PlanMode.PerSubfolder, Depth = 2, LargeFilesSeparate = false }, planner.OptionsFor("Series"));
         Assert.AreEqual(new PlanOptions { Mode = PlanMode.PerSubfolder, Depth = 1, LargeFilesSeparate = false }, planner.OptionsFor("Series/Dark"));
-        Assert.AreEqual(new PlanOptions { Mode = PlanMode.Auto, LargeFilesSeparate = false }, planner.OptionsFor("Series/Dark/Season 1"));
+        Assert.AreEqual(new PlanOptions { Mode = PlanMode.PerSubfolder, Depth = 0, LargeFilesSeparate = false }, planner.OptionsFor("Series/Dark/Season 1"));
         Assert.AreEqual(PlanOptions.From(new RootConfig()), planner.OptionsFor("Photos"));
 
         var plan = planner.Plan(Video(), "Series/Dark", planner.OptionsFor("Series/Dark"));

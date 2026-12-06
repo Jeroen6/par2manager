@@ -20,11 +20,14 @@ public sealed record PlanOptions
 {
     public PlanMode Mode { get; init; } = PlanMode.Auto;
 
-    /// <summary>For <see cref="PlanMode.PerSubfolder"/>: 1 = direct subfolders, 2 = their subfolders, ...</summary>
+    /// <summary>For <see cref="PlanMode.PerSubfolder"/>: 1 = direct subfolders, 2 = their subfolders, ...;
+    /// 0 = the chosen folder itself as one set.</summary>
     public int Depth { get; init; } = 1;
 
-    /// <summary>Files at or over the per-file threshold get a set of their own (ignored by <see cref="PlanMode.PerFile"/>).
-    /// Off with <see cref="PlanMode.Auto"/> gives one set for everything, as far as the cap allows.</summary>
+    /// <summary>
+    /// <see cref="PlanMode.Auto"/> only: files at or over the per-file threshold get a set of their own. Off gives one
+    /// set for everything, as far as the cap allows. The explicit strategies keep a folder's files together.
+    /// </summary>
     public bool LargeFilesSeparate { get; init; } = true;
 
     /// <summary>Subfolders with a remembered strategy (<see cref="RootConfig.FolderRules"/>) are grouped by it.</summary>
@@ -153,9 +156,8 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
         if (rule is null) return PlanOptions.From(config);
         if (rule.Mode != PlanMode.PerSubfolder) return rule.Options;
         int between = Segments(folder) - Segments(rule.Path);
-        return rule.Depth - between >= 1
-            ? rule.Options with { Depth = rule.Depth - between }
-            : new PlanOptions { Mode = PlanMode.Auto, LargeFilesSeparate = rule.LargeFilesSeparate }; // the folder is one group
+        // Below the rule's depth the folder is part of one group: depth 0 keeps it together as one set.
+        return rule.Options with { Depth = Math.Max(0, rule.Depth - between) };
     }
 
     /// <summary>The rule saved for exactly <paramref name="folder"/>, if any.</summary>
@@ -196,8 +198,11 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
             return sets;
         }
 
-        // A file over the cap can only be a set of its own; a large one when the option says so.
-        bool Alone(FsFile f) => f.Size > config.FolderSetMaxBytes || (options.LargeFilesSeparate && f.Size >= config.PerFileThresholdBytes);
+        // Auto: a file over the cap can only be a set of its own; a large one when the option says so. The explicit
+        // strategies keep every file in its folder's set: the user chose that grouping.
+        bool auto = options.Mode == PlanMode.Auto;
+        bool Alone(FsFile f) => auto &&
+            (f.Size > config.FolderSetMaxBytes || (options.LargeFilesSeparate && f.Size >= config.PerFileThresholdBytes));
         foreach (var f in files.Where(Alone)) sets.Add(PerFile(f, taken));
         var small = files.Where(f => !Alone(f)).ToList();
 
@@ -207,14 +212,14 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
         {
             case PlanMode.PerFolder:
                 foreach (var dir in small.GroupBy(f => RootIndexer.DirName(f.RelPath)))
-                    Merge(dir.Key, dir, groups);
+                    KeepTogether(dir.Key, dir, groups);
                 break;
             case PlanMode.PerSubfolder:
-                int depth = Math.Max(1, options.Depth);
+                int depth = Math.Max(0, options.Depth);
                 foreach (var sub in small.GroupBy(f => SubfolderKey(f, scopeFolder, depth)))
                 {
                     anchors.Add(sub.Key);
-                    Merge(sub.Key, sub, groups);
+                    KeepTogether(sub.Key, sub, groups);
                 }
                 break;
             default:
@@ -236,8 +241,26 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
         var below = scopeFolder.Length == 0 ? dir : dir == scopeFolder ? "" : dir[(scopeFolder.Length + 1)..];
         var segs = below.Length == 0 ? [] : below.Split('/');
         if (segs.Length < depth) return dir;
+        if (depth == 0) return scopeFolder;
         var key = string.Join('/', segs[..depth]);
         return scopeFolder.Length == 0 ? key : scopeFolder + "/" + key;
+    }
+
+    /// <summary>
+    /// One set for <paramref name="files"/>, however large: the folder-set cap only limits what Auto merges. Only
+    /// PAR2's block limit can force a split (more files than source blocks), and then the files are merged the auto way.
+    /// </summary>
+    private void KeepTogether(string key, IEnumerable<FsFile> files, List<Group> groups)
+    {
+        var list = files.ToList();
+        if (list.Count > MaxSourceBlocks)
+        {
+            Merge(key, list, groups);
+            return;
+        }
+        var g = new Group(key) { Bytes = list.Sum(f => f.Size) };
+        g.Files.AddRange(list);
+        groups.Add(g);
     }
 
     /// <summary>
@@ -314,10 +337,18 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
         if (g.Part > 0) name += $".part{g.Part}";
         string par2 = (baseFolder.Length == 0 ? "" : baseFolder + "/") + name + ".par2";
 
-        // Smallest block size (multiple of 4 KB steps) that keeps the set within the PAR2 block limit.
-        long blockSize = Math.Max(MinBlockSize, RoundUp4(Ceil(g.Bytes, MaxSourceBlocks)));
+        // The smallest block size (a multiple of 4, at least 4 KB) that keeps the set within PAR2's block limit:
+        // as many blocks as allowed. Every file rounds up to whole blocks, so search between the two bounds.
         long Blocks(long bs) => g.Files.Sum(f => Math.Max(1, Ceil(f.Size, bs)));
-        while (Blocks(blockSize) > MaxSourceBlocks) blockSize *= 2;
+        long lo = Math.Max(MinBlockSize, RoundUp4(Ceil(g.Bytes, Par2MaxSourceBlocks)));
+        long hi = Math.Max(lo, RoundUp4(Ceil(g.Bytes, Math.Max(1, Par2MaxSourceBlocks - g.Files.Count))));
+        while (lo < hi)
+        {
+            long mid = RoundUp4(lo + (hi - lo) / 2);
+            if (mid >= hi) mid = hi - 4;
+            if (mid < lo || Blocks(mid) > Par2MaxSourceBlocks) lo = mid + 4; else hi = mid;
+        }
+        long blockSize = lo;
         return Make(PlannedStrategy.PerFolder, baseFolder, par2, g.Files, blockSize, (int)Blocks(blockSize), taken);
     }
 

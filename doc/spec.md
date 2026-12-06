@@ -173,11 +173,15 @@ The create preview starts with the root's default strategy (*Settings*) and can 
 | **Per subfolder** | one set per subfolder at the chosen depth, covering its whole subtree; loose files above that depth get a set per folder | `Photos/2019/…`, one set per year; depth 2: `Music/<Artist>/<Album>` |
 | **Per file** | one set per file | videos, disk images |
 
-- **Large files on their own** (≥ 512 MB, on by default) applies to every strategy except *Per file*. *Auto* with it
-  off is "one set for everything", as far as the cap allows; a separate *One set* strategy would be identical.
-- **The cap holds in every strategy:** a group over 8 GB or 10,000 files is merged and split the auto way inside it:
-  whole subfolders first, a folder's own files into `.partN` sets only when they alone exceed the cap.
-- A group of one file becomes a per-file set. A file larger than the cap is always a set of its own.
+- **Auto only: large files on their own and the cap.** *Large files on their own* (≥ 512 MB, on by default) and the
+  cap (8 GB or 10,000 files) limit what Auto merges; with the large-file split off, Auto is "one set for everything"
+  as far as the cap allows. *Per folder* and *Per subfolder* are explicit groupings and keep a folder together
+  however large: ten season folders of 130 GB give ten sets. Only PAR2's own limit (32,768 blocks, so at most that
+  many files) can still split such a group.
+- **Depth 0** of *Per subfolder* is the chosen folder as one set.
+- **Block size of folder sets:** the smallest multiple of 4 bytes (at least 4 KB) that keeps the set within 32,768
+  blocks, found by search (each file rounds up to whole blocks): a 132 GB season gets 32,768 blocks of about 4 MB.
+- A group of one file becomes a per-file set.
 - **Per row** *Regroup ▸ Split per file / per folder / per subfolder* re-plans that row alone, relative to the
   deepest folder holding its files; such rows are marked *regrouped*.
 - **Later:** follow the existing layout (suggest *Per folder* when most sibling folders have MultiPar per-folder

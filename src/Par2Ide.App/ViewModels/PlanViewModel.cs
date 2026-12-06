@@ -17,9 +17,9 @@ public sealed record StrategyChoice(PlanMode Mode, string Label, string Hint)
         new(PlanMode.Auto, "Auto: merge folders up to the cap",
             "Small files are merged into as few folder sets as the cap allows; subfolders join their parent when they fit."),
         new(PlanMode.PerFolder, "Per folder",
-            "One set per folder with only its own files; every subfolder gets its own set."),
+            "One set per folder with all its own files, however large; every subfolder gets its own set."),
         new(PlanMode.PerSubfolder, "Per subfolder",
-            "One set per subfolder at the chosen depth, covering everything below it; loose files get a set per folder."),
+            "One set per subfolder at the chosen depth with everything below it, however large; loose files get a set per folder."),
         new(PlanMode.PerFile, "Per file",
             "Every file its own set."),
     ];
@@ -58,7 +58,8 @@ public sealed partial class PlanViewModel : ObservableObject
     public ObservableCollection<PlanRowViewModel> Rows { get; } = [];
     public IReadOnlyList<StrategyChoice> Strategies => StrategyChoice.All;
     public bool IsPerSubfolder => Strategy.Mode == PlanMode.PerSubfolder;
-    public bool CanSplitLarge => Strategy.Mode != PlanMode.PerFile;
+    /// <summary>The large-file split and the cap belong to Auto; the other strategies keep folders together.</summary>
+    public bool CanSplitLarge => Strategy.Mode == PlanMode.Auto;
     public string StrategyHint => Strategy.Hint;
     public string ScopeText { get; }
     public string LargeLabel { get; }
@@ -149,6 +150,8 @@ public sealed partial class PlanRowViewModel(PlannedSet set, Action<PlanRowViewM
         : Set.Files.Any(f => Core.Indexing.RootIndexer.DirName(f.RelPath) != Set.BaseFolder) ? "Folders" : "Folder";
 
     public string Files => Set.Files.Count.ToString("N0");
+    public string Block => NodeViewModel.Bytes(Set.BlockSize);
+    public string BlockTip => $"{Set.SourceBlocks:N0} blocks of {NodeViewModel.Bytes(Set.BlockSize)}, {Set.RecoveryBlocks:N0} recovery blocks";
     public string Data => NodeViewModel.Bytes(Set.DataBytes);
     public string Parity => NodeViewModel.Bytes(Set.ParityBytes);
     public bool Changed => Set.Regrouped;

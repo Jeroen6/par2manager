@@ -18,14 +18,14 @@
         <TextBlock Text="{Binding StrategyHint}" FontSize="12" Foreground="#5F6773" TextWrapping="Wrap" Margin="88,0,0,0" />
         <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsPerSubfolder}">
           <TextBlock Text="Depth" VerticalAlignment="Center" Width="80" />
-          <NumericUpDown Value="{Binding Depth}" Minimum="1" Maximum="9" Increment="1" FormatString="0" Width="120" />
-          <TextBlock Text="1: a set per subfolder (per movie in Movies); 2: one level deeper (per season in Series)" FontSize="12" Foreground="#5F6773" VerticalAlignment="Center" />
+          <NumericUpDown Value="{Binding Depth}" Minimum="0" Maximum="9" Increment="1" FormatString="0" Width="120" />
+          <TextBlock Text="0: this folder as one set; 1: per subfolder (per movie, per season folder); 2: one level deeper" FontSize="12" Foreground="#5F6773" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="330" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8">
           <TextBlock Text="Redundancy" VerticalAlignment="Center" Width="80" />
           <NumericUpDown Value="{Binding Redundancy}" Minimum="0.01" Maximum="100" Increment="0.25" FormatString="0.##'%'" Width="120" />
         </StackPanel>
-        <CheckBox IsChecked="{Binding LargeFilesSeparate}" IsEnabled="{Binding CanSplitLarge}" Content="{Binding LargeLabel}" />
+        <CheckBox IsChecked="{Binding LargeFilesSeparate}" IsVisible="{Binding CanSplitLarge}" Content="{Binding LargeLabel}" />
         <CheckBox IsChecked="{Binding FollowRules}" IsVisible="{Binding HasRules}">
           <TextBlock Text="{Binding RulesText}" TextWrapping="Wrap" />
         </CheckBox>
@@ -45,19 +45,20 @@
       </StackPanel>
     </Border>
 
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,80,70,90,90,120" Margin="8,0,8,4">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,80,70,90,80,90,120" Margin="8,0,8,4">
       <TextBlock Grid.Column="0" Text="Set" Classes="label" />
       <TextBlock Grid.Column="1" Text="Kind" Classes="label" />
       <TextBlock Grid.Column="2" Text="Files" Classes="label" HorizontalAlignment="Right" />
       <TextBlock Grid.Column="3" Text="Data" Classes="label" HorizontalAlignment="Right" />
-      <TextBlock Grid.Column="4" Text="Parity" Classes="label" HorizontalAlignment="Right" />
+      <TextBlock Grid.Column="4" Text="Block" Classes="label" HorizontalAlignment="Right" />
+      <TextBlock Grid.Column="5" Text="Parity" Classes="label" HorizontalAlignment="Right" />
     </Grid>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
       <ItemsControl ItemsSource="{Binding Rows}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:PlanRowViewModel">
             <Border BorderBrush="#ECEEF1" BorderThickness="0,0,0,1" Padding="8,5">
-              <Grid ColumnDefinitions="*,80,70,90,90,120">
+              <Grid ColumnDefinitions="*,80,70,90,80,90,120">
                 <TextBlock Grid.Column="0" Text="{Binding Par2Path}" Classes="mono" FontSize="12.5" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Par2Path}" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -66,8 +67,9 @@
                 </StackPanel>
                 <TextBlock Grid.Column="2" Text="{Binding Files}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="3" Text="{Binding Data}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="4" Text="{Binding Parity}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                <DropDownButton Grid.Column="5" Content="Regroup" HorizontalAlignment="Right" FontSize="12" Padding="8,3"
+                <TextBlock Grid.Column="4" Text="{Binding Block}" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="{Binding BlockTip}" />
+                <TextBlock Grid.Column="5" Text="{Binding Parity}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <DropDownButton Grid.Column="6" Content="Regroup" HorizontalAlignment="Right" FontSize="12" Padding="8,3"
                                 IsEnabled="{Binding CanSplitPerFile}">
                   <DropDownButton.Flyout>
                     <MenuFlyout Placement="BottomEdgeAlignedRight">

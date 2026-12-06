@@ -88,7 +88,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             : $"Each set: the index file and {RecoveryFiles:0} recovery files of doubling size (par2's default), so a small repair needs only a small file.";
 
     // Sets
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsPerSubfolder), nameof(Options))] private StrategyChoice _strategy;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsPerSubfolder), nameof(IsAuto), nameof(Options))] private StrategyChoice _strategy;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private decimal _depth;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private bool _largeFilesSeparate;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _largeFileMB;
@@ -97,6 +97,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<StrategyChoice> Strategies => StrategyChoice.All;
     public bool IsPerSubfolder => Strategy.Mode == PlanMode.PerSubfolder;
+    public bool IsAuto => Strategy.Mode == PlanMode.Auto;
 
     // Verification
     [ObservableProperty] private decimal _verifyDays;
@@ -137,7 +138,7 @@ public sealed partial class FolderRuleViewModel(FolderRule rule, Func<FolderRule
 
     public string Text => StrategyChoice.For(Rule.Mode).Label.Split(':')[0] +
                           (Rule.Mode == PlanMode.PerSubfolder ? $", depth {Rule.Depth}" : "") +
-                          (Rule.Mode == PlanMode.PerFile ? "" : Rule.LargeFilesSeparate ? ", large files alone" : ", large files included");
+                          (Rule.Mode != PlanMode.Auto ? "" : Rule.LargeFilesSeparate ? ", large files alone" : ", large files included");
 
     [RelayCommand]
     private void Remove() => remove(this);
