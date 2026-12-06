@@ -57,6 +57,9 @@ updates as each verify ends (after creates and repairs the root is re-indexed on
   result line ("3 blocks damaged, 82 recovery blocks: repairable.", "Repaired photos/b.jpg; originals kept as
   .damaged.") with its duration, and ✕ to cancel. *Cancel all*, *Clear finished*, *Hide*.
 - A grip on the panel's top edge resizes it (90 px up to all but 200 px of the window); the height is remembered.
+- **Progress** is one rising percentage per job. par2 restarts at 0% for every stage, so the stages are mapped:
+  verify = the data scan (*Loading…* before it); create = *Computing*; repair = *Checking* 0–30%, *Solving* 30–35%,
+  *Rebuilding* 35–80%, *Re-checking* 80–100%.
 - The same set is never queued twice for the same job kind.
 - Opening another root while jobs are active asks first; closing the app cancels them.
 

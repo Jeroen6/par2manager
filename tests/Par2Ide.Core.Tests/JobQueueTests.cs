@@ -149,12 +149,58 @@ public sealed class JobQueueTests
         queue.Changed += j => events.Enqueue((j.State, j.Percent));
         var job = queue.Enqueue(JobKind.Verify, "v", probe.Work("v"));
         await Until(() => job.Percent == 50);
-        Assert.AreEqual("Scanning", job.Phase);
+        Assert.AreEqual("Checking", job.Phase, "par2's Scanning, as the job list names it");
         probe.Finish("v");
         await queue.WhenIdleAsync();
         var seen = events.ToArray();
         Assert.AreEqual(JobState.Queued, seen[0].Item1);
         Assert.IsTrue(seen.Any(e => e == (JobState.Running, 50)));
         Assert.AreEqual((JobState.Succeeded, 100.0), seen[^1]);
+    }
+
+    private static List<Par2Progress> Map(JobKind kind, params (string Phase, double Percent)[] raw)
+    {
+        var seen = new List<Par2Progress>();
+        var map = new JobProgress(kind, new Collect(seen));
+        foreach (var (phase, pct) in raw) map.Report(new Par2Progress(phase, pct));
+        return seen;
+    }
+
+    private sealed class Collect(List<Par2Progress> into) : IProgress<Par2Progress>
+    {
+        public void Report(Par2Progress value) => into.Add(value);
+    }
+
+    [TestMethod]
+    public void Verify_progress_ignores_loading_and_follows_the_scan()
+    {
+        // As par2cmdline-turbo prints it: each par2 file is loaded 0-100%, then the data is scanned once.
+        var seen = Map(JobKind.Verify, ("Loading", 0.7), ("Loading", 100), ("Loading", 1.2), ("Loading", 100),
+            ("Scanning", 0.1), ("Scanning", 46.5), ("Scanning", 100));
+        CollectionAssert.AreEqual(new[] { 0, 0, 0, 0, 0.1, 46.5, 100 }, seen.Select(p => p.Percent).ToArray());
+        Assert.AreEqual("Loading", seen[1].Phase);
+        Assert.AreEqual("Checking", seen[^1].Phase);
+    }
+
+    [TestMethod]
+    public void Repair_progress_is_one_rising_line_over_its_stages()
+    {
+        var seen = Map(JobKind.Repair, ("Loading", 100), ("Scanning", 100), ("Constructing", 0), ("Solving", 25),
+            ("Repairing", 0.1), ("Repairing", 100), ("Scanning", 0.4), ("Scanning", 100));
+        var pct = seen.Select(p => p.Percent).ToArray();
+        for (int i = 1; i < pct.Length; i++) Assert.IsTrue(pct[i] >= pct[i - 1], $"falls at {i}: {string.Join(", ", pct)}");
+        Assert.AreEqual(30, pct[1]);
+        Assert.AreEqual(80, pct[5]);
+        Assert.AreEqual(100, pct[^1]);
+        CollectionAssert.AreEqual(new[] { "Loading", "Checking", "Solving", "Solving", "Rebuilding", "Rebuilding", "Re-checking", "Re-checking" },
+            seen.Select(p => p.Phase).ToArray());
+    }
+
+    [TestMethod]
+    public void Create_progress_follows_processing()
+    {
+        var seen = Map(JobKind.Create, ("Opening", 0), ("Processing", 0.1), ("Processing", 50), ("Processing", 100));
+        CollectionAssert.AreEqual(new[] { 0, 0.1, 50, 100 }, seen.Select(p => p.Percent).ToArray());
+        Assert.AreEqual("Computing", seen[^1].Phase);
     }
 }

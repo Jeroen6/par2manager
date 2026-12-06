@@ -168,7 +168,7 @@ public sealed class JobQueue(Func<int> verifySlots) : IDisposable
         JobState state;
         try
         {
-            outcome = await job.Work(new JobContext(job.Cts.Token, new JobProgress(this, job)));
+            outcome = await job.Work(new JobContext(job.Cts.Token, new JobProgress(job.Kind, new QueueProgress(this, job))));
             state = outcome.Failed ? JobState.Failed : JobState.Succeeded;
         }
         catch (OperationCanceledException) when (job.Cts.IsCancellationRequested)
@@ -198,8 +198,8 @@ public sealed class JobQueue(Func<int> verifySlots) : IDisposable
         lock (_gate)
         {
             if (job.State != JobState.Running) return;
-            // Throttle: the engine reports often; the list needs whole percents and phase changes.
-            if (job.Phase == p.Phase && Math.Abs(job.Percent - p.Percent) < 1) return;
+            // Throttle: the engine reports often; the list needs whole percents and stage changes.
+            if (job.Phase == p.Phase && Math.Abs(job.Percent - p.Percent) < 1 && p.Percent < 100) return;
             job.Phase = p.Phase;
             job.Percent = p.Percent;
         }
@@ -212,7 +212,7 @@ public sealed class JobQueue(Func<int> verifySlots) : IDisposable
         lock (_gate) _disposed = true;
     }
 
-    private sealed class JobProgress(JobQueue queue, Job job) : IProgress<Par2Progress>
+    private sealed class QueueProgress(JobQueue queue, Job job) : IProgress<Par2Progress>
     {
         public void Report(Par2Progress value) => queue.Report(job, value);
     }

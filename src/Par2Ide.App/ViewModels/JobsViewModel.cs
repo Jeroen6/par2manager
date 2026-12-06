@@ -119,7 +119,9 @@ public sealed partial class JobViewModel(Job job, JobQueue queue) : ObservableOb
         (State, StateBrush) = Job.State switch
         {
             JobState.Queued => ("Queued", Grey),
-            JobState.Running => ($"{Job.Phase} {Job.Percent:0}%".Trim(), Running),
+            JobState.Running when Job.Phase.Length == 0 => ("Starting…", Running),
+            JobState.Running when Job.Percent <= 0 => ($"{Job.Phase}…", Running),
+            JobState.Running => ($"{Job.Phase} {Job.Percent:0}%", Running),
             JobState.Succeeded when Job.Attention => ("Needs attention", Warn),
             JobState.Succeeded => ("Done", Ok),
             JobState.Failed => ("Failed", Warn),
