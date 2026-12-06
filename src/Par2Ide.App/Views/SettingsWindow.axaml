@@ -77,48 +77,23 @@
           <TextBlock Grid.Row="3" Text="Auto: a set per file" />
           <StackPanel Grid.Row="3" Grid.Column="1" Spacing="4">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="for files of" VerticalAlignment="Center" Classes="hint" Width="150" />
+              <TextBlock Text="for files of" VerticalAlignment="Center" Classes="hint" Width="110" />
               <NumericUpDown Value="{Binding LargeFileGB}" Minimum="0.1" Maximum="100000" Increment="4" FormatString="0.#" Width="150" />
               <TextBlock Text="GB or more" VerticalAlignment="Center" Classes="hint" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="in folders over" VerticalAlignment="Center" Classes="hint" Width="150" />
+              <TextBlock Text="in folders over" VerticalAlignment="Center" Classes="hint" Width="110" />
               <NumericUpDown Value="{Binding PerFileGB}" Minimum="0.1" Maximum="100000" Increment="50" FormatString="0.#" Width="150" />
               <TextBlock Text="GB in total" VerticalAlignment="Center" Classes="hint" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="at most" VerticalAlignment="Center" Classes="hint" Width="150" />
+              <TextBlock Text="at most" VerticalAlignment="Center" Classes="hint" Width="110" />
               <NumericUpDown Value="{Binding CapFiles}" Minimum="10" Maximum="32000" Increment="1000" FormatString="0" Width="150" />
               <TextBlock Text="files per set" VerticalAlignment="Center" Classes="hint" />
             </StackPanel>
           </StackPanel>
-          <TextBlock Grid.Row="4" Grid.Column="1" Classes="hint"
+          <TextBlock Grid.Row="4" Grid.Column="1" Classes="hint" Margin="0,4,0,0"
                      Text="A large file gets a set of its own while the rest of its folder stays together; a folder whose own files exceed the folder limit is heavy to compute as one set, so each of its files gets its own. Per folder and per subfolder keep a folder together however large." />
-          <TextBlock Grid.Row="5" Grid.Column="1" Classes="hint" Margin="0,8,0,0" Foreground="#2B3038"
-                     Text="{Binding RedundancyHint, StringFormat='{}{0} Applies to new sets; existing sets keep what they were made with.'}" />
-        </Grid>
-
-        <TextBlock Classes="section" Text="Sets" />
-        <Grid Classes="form" ColumnDefinitions="190,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
-          <TextBlock Grid.Row="0" Text="Default strategy" />
-          <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding Strategies}" SelectedItem="{Binding Strategy}" MinWidth="280" />
-          <TextBlock Grid.Row="1" Text="Subfolder depth" IsVisible="{Binding IsPerSubfolder}" />
-          <NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding Depth}" Minimum="0" Maximum="9" Increment="1" FormatString="0"
-                         Width="130" HorizontalAlignment="Left" IsVisible="{Binding IsPerSubfolder}" />
-          <TextBlock Grid.Row="2" Text="Auto: pack folders up to" />
-          <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="8">
-            <NumericUpDown Value="{Binding MergeMB}" Minimum="1" Maximum="1048576" Increment="128" FormatString="0" Width="150" />
-            <TextBlock Text="MB; a folder of this size or more is a set of its own" VerticalAlignment="Center" Classes="hint" />
-          </StackPanel>
-          <TextBlock Grid.Row="3" Text="Auto: a set per file over" />
-          <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="8">
-            <NumericUpDown Value="{Binding PerFileGB}" Minimum="0.1" Maximum="100000" Increment="4" FormatString="0.#" Width="150" />
-            <TextBlock Text="GB in one folder; at most" VerticalAlignment="Center" Classes="hint" />
-            <NumericUpDown Value="{Binding CapFiles}" Minimum="10" Maximum="32000" Increment="1000" FormatString="0" Width="130" />
-            <TextBlock Text="files per set" VerticalAlignment="Center" Classes="hint" />
-          </StackPanel>
-          <TextBlock Grid.Row="4" Grid.Column="1" Classes="hint"
-                     Text="A folder whose own files are larger than the per-file limit is heavy to compute as one set, so Auto protects each file on its own. Per folder and per subfolder keep a folder together however large." />
           <c:StrategyDiagram Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Options="{Binding Options}" Config="{Binding Config}" Margin="0,10,0,0" />
         </Grid>
 
