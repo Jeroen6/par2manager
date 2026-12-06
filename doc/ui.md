@@ -72,9 +72,11 @@ Per folder / Per subfolder / Per file*.
   for this plan, in 0.25% steps), *Follow the strategies remembered
   for …* (when folder rules exist below), *Remember this strategy for <folder>* (or *Make this the default* at the
   root). Every change re-plans at once.
-- **Strategy diagram** beside them: the planner runs on an example folder (a movie with subtitles, a show with two
-  seasons, a loose file) with the root's settings; every file is coloured by its set and a legend lists the par2
-  files that would be written. It shows the consequences of strategy, depth, the large-file option and the cap.
+- **Strategy diagram** beside them: the planner runs on a small example tree with the root's settings, drawn as a
+  skeleton file list without names: folders as a glyph and a dark bar, files as a light bar with a dot in their
+  set's colour, and each par2 file as a tinted row (shield, bar in the set's colour, one dot per file it covers)
+  where it would be written — after the file for a per-file set, at the end of the folder for a folder set. The
+  example is sized from Auto's limits, so its three rules show.
 - One row per planned set: par2 file, kind (*File*, *Folder*, *Folders* for a multi-folder set), files, data, parity,
   and *Regroup ▸ Split per file / per folder / per subfolder*; regrouped rows are marked.
 - Footer: cap and recovery files from Settings; totals (sets, files, data, parity at N%); *Cancel*, *Create N sets*.
