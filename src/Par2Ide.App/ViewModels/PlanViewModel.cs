@@ -14,8 +14,8 @@ public sealed record StrategyChoice(PlanMode Mode, string Label, string Hint)
 
     public static IReadOnlyList<StrategyChoice> All { get; } =
     [
-        new(PlanMode.Auto, "Auto: merge folders up to the cap",
-            "Small files are merged into as few folder sets as the cap allows; subfolders join their parent when they fit."),
+        new(PlanMode.Auto, "Auto",
+            "Small folders are packed together up to the merge target; a folder of that size or more is a set of its own; a folder over the per-file limit gets a set per file."),
         new(PlanMode.PerFolder, "Per folder",
             "One set per folder with all its own files, however large; every subfolder gets its own set."),
         new(PlanMode.PerSubfolder, "Per subfolder",
@@ -44,11 +44,10 @@ public sealed partial class PlanViewModel : ObservableObject
     [ObservableProperty] private string _createLabel = "";
     [ObservableProperty] private bool _hasSets;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsPerSubfolder), nameof(StrategyHint), nameof(CanSplitLarge), nameof(Options))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsPerSubfolder), nameof(StrategyHint), nameof(Options))]
     private StrategyChoice _strategy;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private decimal _depth;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private bool _largeFilesSeparate;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _redundancy;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private bool _followRules = true;
 
@@ -58,11 +57,8 @@ public sealed partial class PlanViewModel : ObservableObject
     public ObservableCollection<PlanRowViewModel> Rows { get; } = [];
     public IReadOnlyList<StrategyChoice> Strategies => StrategyChoice.All;
     public bool IsPerSubfolder => Strategy.Mode == PlanMode.PerSubfolder;
-    /// <summary>The large-file split and the cap belong to Auto; the other strategies keep folders together.</summary>
-    public bool CanSplitLarge => Strategy.Mode == PlanMode.Auto;
     public string StrategyHint => Strategy.Hint;
     public string ScopeText { get; }
-    public string LargeLabel { get; }
     public string Footnote { get; }
 
     /// <summary>The scope's folder ("" = root); null when a single file was chosen (nothing to remember).</summary>
@@ -79,7 +75,6 @@ public sealed partial class PlanViewModel : ObservableObject
     {
         Mode = Strategy.Mode,
         Depth = (int)Depth,
-        LargeFilesSeparate = LargeFilesSeparate,
         FollowFolderRules = FollowRules,
     };
 
@@ -93,7 +88,6 @@ public sealed partial class PlanViewModel : ObservableObject
         _exists = exists;
         _strategy = StrategyChoice.For(options.Mode);
         _depth = options.Depth;
-        _largeFilesSeparate = options.LargeFilesSeparate;
         _redundancy = (decimal)config.RedundancyPercent;
         _planner = Planner();
         _plan = _planner.Plan(index, scope, Options);
@@ -105,8 +99,8 @@ public sealed partial class PlanViewModel : ObservableObject
         RulesText = "Follow the strategies remembered for " + string.Join("; ", rules.Select(r =>
             $"{r.Path} ({StrategyChoice.For(r.Mode).Label.Split(':')[0].ToLowerInvariant()}" +
             $"{(r.Mode == PlanMode.PerSubfolder ? $", depth {r.Depth}" : "")})"));
-        LargeLabel = $"Files of {NodeViewModel.Bytes(config.PerFileThresholdBytes)} or more get a set of their own";
-        Footnote = $"Sets hold at most {NodeViewModel.Bytes(config.FolderSetMaxBytes)} or {config.FolderSetMaxFiles:N0} files; " +
+        Footnote = $"Auto packs small folders up to {NodeViewModel.Bytes(config.MergeTargetBytes)} and gives folders over " +
+                   $"{NodeViewModel.Bytes(config.PerFileFolderBytes)} a set per file; " +
                    $"per-file sets use up to {config.SourceBlocksPerFile:N0} blocks; " +
                    $"{config.RecoveryFileCount} recovery file{(config.RecoveryFileCount == 1 ? "" : "s")} per set. " +
                    $"Existing sets are left as they are. Medium: {medium}, one create at a time.";
@@ -123,7 +117,6 @@ public sealed partial class PlanViewModel : ObservableObject
 
     partial void OnStrategyChanged(StrategyChoice value) => Replan();
     partial void OnDepthChanged(decimal value) => Replan();
-    partial void OnLargeFilesSeparateChanged(bool value) => Replan();
     partial void OnRedundancyChanged(decimal value) => Replan();
     partial void OnFollowRulesChanged(bool value) => Replan();
     partial void OnPlanChanged(CreatePlan value) => Refresh();

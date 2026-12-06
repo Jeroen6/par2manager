@@ -17,7 +17,7 @@ internal static class Program
           par2ide repair <root> [path]               repair damaged sets covering path
           par2ide plan <root> [path] [strategy]          show the sets create would write
           par2ide create <root> [path] [strategy] [--yes] create parity for files without it
-            strategy: --auto | --per-folder | --per-subfolder[=depth] | --per-file, and --one-set (no large-file split);
+            strategy: --auto | --per-folder | --per-subfolder[=depth] | --per-file (--per-subfolder=0: one set);
             default: the folder's remembered rule, else the root's setting; --no-rules ignores rules of subfolders
           par2ide config <root> [--media hdd|ssd|network|unknown] [--verify-days N]
         """;
@@ -164,7 +164,6 @@ internal static class Program
             else if (o == "--per-folder") options = options with { Mode = PlanMode.PerFolder };
             else if (o.StartsWith("--per-subfolder", StringComparison.Ordinal))
                 options = options with { Mode = PlanMode.PerSubfolder, Depth = o.Contains('=') ? int.Parse(o[(o.IndexOf('=') + 1)..]) : options.Depth };
-            else if (o == "--one-set") options = options with { Mode = PlanMode.Auto, LargeFilesSeparate = false };
             else if (o == "--no-rules") options = options with { FollowFolderRules = false };
         }
         var index = paride.Index();

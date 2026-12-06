@@ -25,7 +25,6 @@
           <TextBlock Text="Redundancy" VerticalAlignment="Center" Width="80" />
           <NumericUpDown Value="{Binding Redundancy}" Minimum="0.01" Maximum="100" Increment="0.25" FormatString="0.##'%'" Width="120" />
         </StackPanel>
-        <CheckBox IsChecked="{Binding LargeFilesSeparate}" IsVisible="{Binding CanSplitLarge}" Content="{Binding LargeLabel}" />
         <CheckBox IsChecked="{Binding FollowRules}" IsVisible="{Binding HasRules}">
           <TextBlock Text="{Binding RulesText}" TextWrapping="Wrap" />
         </CheckBox>

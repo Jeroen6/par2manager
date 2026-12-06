@@ -32,15 +32,18 @@ public sealed class StrategyDiagram : Control
 
     private const double RowHeight = 17, Pad = 10, Indent = 16, Dot = 8;
 
-    /// <summary>The example tree. One file is large, so Auto's large-file split shows; the rest are small.</summary>
-    private static readonly (string Path, bool Large)[] Example =
+    /// <summary>
+    /// The example tree, sized from the root's Auto limits so each rule shows: file1 is just over the merge target
+    /// (a set of its own), file2 is over the per-file limit (a set per file), the subfolders are small (packed).
+    /// </summary>
+    private static (string Path, long Size)[] Example(RootConfig c) =>
     [
-        ("folder1/file1", false),
-        ("folder2/file2", true),
-        ("folder2/folder2.1/file2.1.a", false),
-        ("folder2/folder2.1/file2.1.b", false),
-        ("folder2/folder2.2/file2.2.a", false),
-        ("folder2/folder2.2/file2.2.b", false),
+        ("folder1/file1", c.MergeTargetBytes + c.MergeTargetBytes / 4),
+        ("folder2/file2", c.PerFileFolderBytes + c.PerFileFolderBytes / 4),
+        ("folder2/folder2.1/file2.1.a", c.MergeTargetBytes / 10),
+        ("folder2/folder2.1/file2.1.b", c.MergeTargetBytes / 10),
+        ("folder2/folder2.2/file2.2.a", c.MergeTargetBytes / 10),
+        ("folder2/folder2.2/file2.2.b", c.MergeTargetBytes / 10),
     ];
 
     private static readonly IBrush[] Palette =
@@ -114,11 +117,11 @@ public sealed class StrategyDiagram : Control
     {
         _lines = [];
         if (Options is not { } options || Config is not { } config) return;
-        long large = Math.Max(config.PerFileThresholdBytes * 2, 1L << 30), small = 50L << 20;
+        var example = Example(config);
         var index = new RootIndex
         {
             RootPath = "root",
-            Files = Example.ToDictionary(f => f.Path, f => new FsFile(f.Path, f.Large ? large : small, DateTime.UnixEpoch)),
+            Files = example.ToDictionary(f => f.Path, f => new FsFile(f.Path, f.Size, DateTime.UnixEpoch)),
             Sets = [],
             Coverage = new Dictionary<string, IReadOnlyList<ParSet>>(),
             UnreadablePar2Files = [],
@@ -139,14 +142,14 @@ public sealed class StrategyDiagram : Control
         void Folder(string folder, int depth)
         {
             string Prefix(string p) => folder.Length == 0 ? p : folder + "/" + p;
-            var entries = Example.Select(f => f.Path).Where(p => folder.Length == 0 || p.StartsWith(folder + "/", StringComparison.Ordinal))
+            var entries = example.Select(f => f.Path).Where(p => folder.Length == 0 || p.StartsWith(folder + "/", StringComparison.Ordinal))
                 .Select(p => folder.Length == 0 ? p : p[(folder.Length + 1)..]).ToList();
 
             foreach (var file in entries.Where(e => !e.Contains('/')))
             {
                 var rel = Prefix(file);
                 var set = setOf[rel];
-                _lines.Add(new Line(depth, Kind.File, file, brushOf[set], Example.First(f => f.Path == rel).Large ? "large" : null));
+                _lines.Add(new Line(depth, Kind.File, file, brushOf[set], Size(example.First(f => f.Path == rel).Size)));
                 if (set.Strategy == PlannedStrategy.PerFile)
                     _lines.Add(new Line(depth, Kind.Par2, RootIndexer.FileName(set.Par2Path), brushOf[set], null));
             }
@@ -164,6 +167,8 @@ public sealed class StrategyDiagram : Control
             }
         }
     }
+
+    private static string Size(long b) => b >= 1L << 30 ? $"{b / (double)(1L << 30):0.#} GB" : $"{b / (double)(1L << 20):0} MB";
 
     /// <returns>The drawn width.</returns>
     private static double Text(DrawingContext context, string text, double x, double y, double size, IBrush brush, Typeface face,

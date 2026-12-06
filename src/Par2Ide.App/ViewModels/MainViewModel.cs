@@ -182,11 +182,11 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var c = _paride!.Config;
         _paride.UpdateConfig(folder.Length == 0
-            ? c with { DefaultStrategy = o.Mode, SubfolderDepth = o.Depth, LargeFilesSeparate = o.LargeFilesSeparate }
+            ? c with { DefaultStrategy = o.Mode, SubfolderDepth = o.Depth }
             : c with
             {
                 FolderRules = c.FolderRules.Where(r => r.Path != folder)
-                    .Append(new FolderRule(folder, o.Mode, o.Depth, o.LargeFilesSeparate))
+                    .Append(new FolderRule(folder, o.Mode, o.Depth))
                     .OrderBy(r => r.Path, StringComparer.Ordinal).ToList(),
             });
     }

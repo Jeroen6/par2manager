@@ -69,7 +69,7 @@ Opened from *Protect all unprotected*, from the detail pane, or from the context
 Per folder / Per subfolder / Per file*.
 
 - Top: *Strategy* (with a one-line explanation), *Depth* for per subfolder, *Redundancy* (from Settings, changeable
-  for this plan, in 0.25% steps), *Files of 512 MB or more get a set of their own*, *Follow the strategies remembered
+  for this plan, in 0.25% steps), *Follow the strategies remembered
   for …* (when folder rules exist below), *Remember this strategy for <folder>* (or *Make this the default* at the
   root). Every change re-plans at once.
 - **Strategy diagram** beside them: the planner runs on an example folder (a movie with subtitles, a show with two
@@ -86,7 +86,7 @@ Header button *Settings*. Per root, stored in `.paride/root.json` so they travel
 
 - **Protection:** redundancy, blocks per file set, recovery files per set, equal or doubling sizes; a line computes
   what they mean for a 10 GB file (block size, recovery blocks, parity size including checksums).
-- **Sets:** default strategy and depth, large files on their own from N MB, largest folder set (GB, files), with the
+- **Sets:** default strategy and depth; Auto's merge target (MB), per-file limit (GB) and files per set; with the
   strategy diagram.
 - **Folder rules:** strategies remembered per folder, with *Remove*.
 - **Verification:** verify again after N days, medium, parallel verifies.

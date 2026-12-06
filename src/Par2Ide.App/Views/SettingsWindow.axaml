@@ -69,22 +69,20 @@
           <TextBlock Grid.Row="1" Text="Subfolder depth" IsVisible="{Binding IsPerSubfolder}" />
           <NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding Depth}" Minimum="0" Maximum="9" Increment="1" FormatString="0"
                          Width="130" HorizontalAlignment="Left" IsVisible="{Binding IsPerSubfolder}" />
-          <TextBlock Grid.Row="2" Text="Large files" IsVisible="{Binding IsAuto}" />
-          <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsAuto}">
-            <CheckBox IsChecked="{Binding LargeFilesSeparate}" Content="Own set from" />
-            <NumericUpDown Value="{Binding LargeFileMB}" Minimum="1" Maximum="1048576" Increment="128" FormatString="0" Width="150"
-                           IsEnabled="{Binding LargeFilesSeparate}" />
-            <TextBlock Text="MB" VerticalAlignment="Center" />
+          <TextBlock Grid.Row="2" Text="Auto: pack folders up to" />
+          <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <NumericUpDown Value="{Binding MergeMB}" Minimum="1" Maximum="1048576" Increment="128" FormatString="0" Width="150" />
+            <TextBlock Text="MB; a folder of this size or more is a set of its own" VerticalAlignment="Center" Classes="hint" />
           </StackPanel>
-          <TextBlock Grid.Row="3" Text="Largest merged set" />
+          <TextBlock Grid.Row="3" Text="Auto: a set per file over" />
           <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="8">
-            <NumericUpDown Value="{Binding CapGB}" Minimum="0.1" Maximum="64" Increment="1" FormatString="0.#" Width="130" />
-            <TextBlock Text="GB or" VerticalAlignment="Center" />
-            <NumericUpDown Value="{Binding CapFiles}" Minimum="10" Maximum="100000" Increment="1000" FormatString="0" Width="150" />
-            <TextBlock Text="files" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding PerFileGB}" Minimum="0.1" Maximum="100000" Increment="4" FormatString="0.#" Width="150" />
+            <TextBlock Text="GB in one folder; at most" VerticalAlignment="Center" Classes="hint" />
+            <NumericUpDown Value="{Binding CapFiles}" Minimum="10" Maximum="32000" Increment="1000" FormatString="0" Width="130" />
+            <TextBlock Text="files per set" VerticalAlignment="Center" Classes="hint" />
           </StackPanel>
           <TextBlock Grid.Row="4" Grid.Column="1" Classes="hint"
-                     Text="How far Auto merges folders. Per folder and per subfolder keep a folder together however large: PAR2 allows 32,768 blocks per set, so a 130 GB season gets 4 MB blocks." />
+                     Text="A folder whose own files are larger than the per-file limit is heavy to compute as one set, so Auto protects each file on its own. Per folder and per subfolder keep a folder together however large." />
           <c:StrategyDiagram Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" Options="{Binding Options}" Config="{Binding Config}" Margin="0,10,0,0" />
         </Grid>
 

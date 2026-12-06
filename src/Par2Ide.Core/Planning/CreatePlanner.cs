@@ -5,7 +5,8 @@ namespace Par2Ide.Core.Planning;
 
 public enum PlanMode
 {
-    /// <summary>Small files merged upward into capped folder sets (doc/spec.md, Auto rule).</summary>
+    /// <summary>Small folders packed together up to the merge target; a folder over the per-file limit gets a set per
+    /// file (doc/spec.md, Auto rule).</summary>
     Auto,
     /// <summary>One set per folder holding its own files only; subfolders get sets of their own, never merged.</summary>
     PerFolder,
@@ -24,12 +25,6 @@ public sealed record PlanOptions
     /// 0 = the chosen folder itself as one set.</summary>
     public int Depth { get; init; } = 1;
 
-    /// <summary>
-    /// <see cref="PlanMode.Auto"/> only: files at or over the per-file threshold get a set of their own. Off gives one
-    /// set for everything, as far as the cap allows. The explicit strategies keep a folder's files together.
-    /// </summary>
-    public bool LargeFilesSeparate { get; init; } = true;
-
     /// <summary>Subfolders with a remembered strategy (<see cref="RootConfig.FolderRules"/>) are grouped by it.</summary>
     public bool FollowFolderRules { get; init; } = true;
 
@@ -37,7 +32,6 @@ public sealed record PlanOptions
     {
         Mode = config.DefaultStrategy,
         Depth = config.SubfolderDepth,
-        LargeFilesSeparate = config.LargeFilesSeparate,
     };
 }
 
@@ -171,7 +165,7 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
 
     /// <summary>
     /// Re-plans <paramref name="sets"/> with another strategy (the per-row buttons in the plan preview), relative to
-    /// the deepest folder holding all their files. Large files are not split off here: the row is regrouped as a whole.
+    /// the deepest folder holding all their files; <see cref="PlanMode.Auto"/> here means one set for the row.
     /// Returns the full new plan.
     /// </summary>
     /// <summary>Name of a set at the root: the root folder's own name ("root" when it has none, e.g. a drive).</summary>
@@ -188,14 +182,17 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
         var rest = plan.Sets.Where(s => !sets.Contains(s)).ToList();
         var taken = new HashSet<string>(rest.Select(o => o.Par2Path), StringComparer.OrdinalIgnoreCase);
         var files = sets.SelectMany(s => s.Files).OrderBy(f => f.RelPath, StringComparer.Ordinal).ToList();
-        var options = new PlanOptions { Mode = target, LargeFilesSeparate = false };
+        // "Folder" means one set for the row (depth 0 relative to the folder holding its files).
+        var options = target == PlanMode.Auto
+            ? new PlanOptions { Mode = PlanMode.PerSubfolder, Depth = 0 }
+            : new PlanOptions { Mode = target };
         var replaced = Build(files, CommonFolder(files.Select(f => f.RelPath)), options, taken);
         var auto = sets.Select(s => s.AutoStrategy).Distinct().Count() == 1 ? sets.First().AutoStrategy : (PlannedStrategy?)null;
         replaced = replaced.Select(s => s with { AutoStrategy = auto ?? s.Strategy, Regrouped = true }).ToList();
         return plan with { Sets = rest.Concat(replaced).OrderBy(s => s.Par2Path, StringComparer.Ordinal).ToList() };
     }
 
-    /// <summary>The File / Folder toggle: per file, or merged into folder sets up to the cap.</summary>
+    /// <summary>The File / Folder toggle: per file, or one set for the row.</summary>
     public CreatePlan Regroup(CreatePlan plan, IReadOnlyCollection<PlannedSet> sets, PlannedStrategy target) =>
         Regroup(plan, sets, target == PlannedStrategy.PerFile ? PlanMode.PerFile : PlanMode.Auto);
 
@@ -208,13 +205,8 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
             return sets;
         }
 
-        // Auto: a file over the cap can only be a set of its own; a large one when the option says so. The explicit
-        // strategies keep every file in its folder's set: the user chose that grouping.
         bool auto = options.Mode == PlanMode.Auto;
-        bool Alone(FsFile f) => auto &&
-            (f.Size > config.FolderSetMaxBytes || (options.LargeFilesSeparate && f.Size >= config.PerFileThresholdBytes));
-        foreach (var f in files.Where(Alone)) sets.Add(PerFile(f, taken));
-        var small = files.Where(f => !Alone(f)).ToList();
+        var small = files;
 
         var groups = new List<Group>();
         var anchors = new HashSet<string>(StringComparer.Ordinal); // per subfolder: the set lives in the subfolder itself
@@ -235,6 +227,14 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
             default:
                 Merge(scopeFolder, small, groups);
                 break;
+        }
+        // Several folder sets in one folder (Auto packing siblings, or a folder split by PAR2's limits) are numbered.
+        foreach (var same in groups.Where(g => !(auto && g.Files.Count == 1))
+                     .GroupBy(g => anchors.Contains(g.Path) ? g.Path : CommonFolder(g.Files.Select(f => f.RelPath)))
+                     .Where(x => x.Count() > 1))
+        {
+            int part = 1;
+            foreach (var g in same.OrderBy(g => g.Files.Min(f => f.RelPath), StringComparer.Ordinal)) g.Part = part++;
         }
         foreach (var g in groups.OrderBy(g => g.Files[0].RelPath, StringComparer.Ordinal))
             // Auto turns a group of one file into a per-file set; the explicit strategies name a set after its folder,
@@ -278,60 +278,67 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
     }
 
     /// <summary>
-    /// Groups <paramref name="files"/> (all at or below <paramref name="top"/>) into as few sets as the cap allows:
-    /// one set when they fit, otherwise subfolders merged smallest first and oversized folders split into parts.
+    /// The Auto rule for <paramref name="files"/> (all at or below <paramref name="top"/>): small folders are packed
+    /// together until a set reaches the merge target (512 MB); a folder at or over it is a set of its own, with its
+    /// small subfolders; a folder whose own files exceed the per-file limit (16 GB) gets a set per file.
     /// </summary>
     private void Merge(string top, IEnumerable<FsFile> files, List<Group> groups)
     {
         var tree = new Folder("");
         foreach (var f in files) tree.Find(RootIndexer.DirName(f.RelPath)).Files.Add(f);
-        var rest = Collect(tree.Find(top), groups);
-        if (rest.Files.Count > 0) groups.Add(rest);
+        if (Collect(tree.Find(top), groups) is { Files.Count: > 0 } rest) groups.Add(rest);
     }
 
-    private Group Collect(Folder folder, List<Group> closed)
+    /// <returns>The folder's still-open group (below the merge target), for its parent to pack; null when none.</returns>
+    private Group? Collect(Folder folder, List<Group> closed)
     {
-        // A folder whose own files exceed the cap is split into numbered parts, in name order.
-        var group = new Group(folder.Path);
-        var parts = new List<Group>();
-        foreach (var f in folder.Files.OrderBy(f => f.RelPath, StringComparer.Ordinal))
+        int maxFiles = Math.Min(config.FolderSetMaxFiles, MaxSourceBlocks);
+
+        // Items to pack, subfolders first (name order) and the folder's own files last, so that a folder's small
+        // subfolders (Subs/, Extras/) end up in the folder's own set.
+        var items = new List<Group>();
+        foreach (var child in folder.Children.Values.OrderBy(c => c.Path, StringComparer.Ordinal))
+            if (Collect(child, closed) is { Files.Count: > 0 } open) items.Add(open);
+
+        var own = folder.Files.OrderBy(f => f.RelPath, StringComparer.Ordinal).ToList();
+        if (own.Sum(f => f.Size) > config.PerFileFolderBytes)
         {
-            if (group.Files.Count > 0 && (group.Bytes + f.Size > config.FolderSetMaxBytes || group.Files.Count + 1 > config.FolderSetMaxFiles))
+            // Too heavy for one set (a season of REMUX episodes): a set per file.
+            foreach (var f in own)
             {
-                parts.Add(group);
-                group = new Group(folder.Path);
+                var single = new Group(folder.Path) { Bytes = f.Size };
+                single.Files.Add(f);
+                closed.Add(single);
             }
-            group.Files.Add(f);
-            group.Bytes += f.Size;
         }
-        if (parts.Count > 0)
+        else
         {
-            parts.Add(group);
-            for (int i = 0; i < parts.Count; i++) parts[i].Part = i + 1;
-            closed.AddRange(parts[..^1]);
-            group = parts[^1];
+            foreach (var chunk in own.Chunk(maxFiles))
+            {
+                var g = new Group(folder.Path) { Bytes = chunk.Sum(f => f.Size) };
+                g.Files.AddRange(chunk);
+                items.Add(g);
+            }
         }
 
-        // Absorb the smallest child groups first; a child that no longer fits becomes a set of its own.
-        var children = folder.Children.Values.Select(c => Collect(c, closed)).Where(g => g.Files.Count > 0)
-            .OrderBy(g => g.Bytes).ThenBy(g => g.Path, StringComparer.Ordinal);
-        foreach (var child in children)
+        Group? bin = null;
+        foreach (var item in items)
         {
-            if (group.Bytes + child.Bytes <= config.FolderSetMaxBytes && group.Files.Count + child.Files.Count <= config.FolderSetMaxFiles)
+            if (bin is not null && (bin.Bytes + item.Bytes > config.PerFileFolderBytes || bin.Files.Count + item.Files.Count > maxFiles))
             {
-                group.Files.AddRange(child.Files);
-                group.Bytes += child.Bytes;
+                closed.Add(bin);
+                bin = null;
             }
-            else closed.Add(child);
+            bin ??= new Group(folder.Path);
+            bin.Files.AddRange(item.Files);
+            bin.Bytes += item.Bytes;
+            if (bin.Bytes >= config.MergeTargetBytes || bin.Files.Count >= maxFiles)
+            {
+                closed.Add(bin); // big enough: a set of its own
+                bin = null;
+            }
         }
-
-        // A full group closes here, so its parent starts fresh.
-        if (group.Part > 0 || group.Bytes >= config.FolderSetMaxBytes || group.Files.Count >= config.FolderSetMaxFiles)
-        {
-            closed.Add(group);
-            return new Group(folder.Path);
-        }
-        return group;
+        return bin;
     }
 
     private PlannedSet PerFile(FsFile f, HashSet<string> taken)
@@ -452,7 +459,7 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
         public List<FsFile> Files { get; } = [];
         public long Bytes { get; set; }
 
-        /// <summary>1, 2, ... when a folder's own files were split over several sets; 0 otherwise.</summary>
+        /// <summary>1, 2, ... when several folder sets end up in the same folder; 0 otherwise.</summary>
         public int Part { get; set; }
     }
 }

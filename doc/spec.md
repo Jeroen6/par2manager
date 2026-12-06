@@ -149,17 +149,23 @@ below) or **auto for all uncovered**.
 
 ### Auto rule
 
-1. **Large files → per file.** Any uncovered file of 512 MB or more gets its own set.
-2. **Small files → per folder, recursive.** Walk bottom-up. Each folder starts a group with its own remaining small
-   files and absorbs each child folder's group unless that would exceed the cap; then the child stays a set of its
-   own.
-3. **Cap per set:** 8 GB of data or 10,000 files. Subfolders are absorbed smallest first, so small groups merge
-   upward whenever the cap allows. A folder whose own files exceed the cap is split, in name order, into
-   `<Folder>.part1.par2`, `<Folder>.part2.par2`, …
+Bottom-up over the folders, with two limits (Settings):
+
+1. **Per-file limit (16 GB).** A folder whose own files add up to more than 16 GB gets a set per file: one set
+   over 100+ GB of episodes is slow to compute and verify.
+2. **Merge target (512 MB).** Otherwise the folder's own files and the still-open groups of its subfolders are
+   packed in order (subfolders by name, then the folder's own files) until a set reaches 512 MB; it closes there.
+   A folder that reaches the target on its own is a set of its own, its small subfolders included. What stays below
+   the target moves up to the parent.
+3. **Limits while packing:** at most 16 GB and 10,000 files per set.
 4. **Output:** one `<Folder>.par2` in the deepest folder that contains all files of the group, names relative to it
-   (a multi-folder set when they sit in subfolders). A group of a single file becomes a per-file set.
-5. **Block size:** per-file sets about 2,000 blocks; folder sets the smallest multiple of 4 bytes (at least 4 KB)
-   that keeps the set within the PAR2 block limit.
+   (a multi-folder set when they sit in subfolders); several sets in one folder are `<Folder>.part1.par2`, … A group
+   of a single file becomes a per-file set. A set at the root is named after the root folder.
+5. **Block size:** per-file sets up to *Blocks per file set* (default 32,768); folder sets the smallest multiple of 4
+   bytes (at least 4 KB) that keeps the set within 32,768 blocks.
+
+Examples: a movie folder (4 GB `.mkv`, `Subs/`) is one set; a 130 GB season is a set per episode; twenty 50 MB
+photo folders become two sets of about 500 MB.
 
 ### Grouping strategies
 
@@ -173,17 +179,25 @@ The create preview starts with the root's default strategy (*Settings*) and can 
 | **Per subfolder** | one set per subfolder at the chosen depth, covering its whole subtree; loose files above that depth get a set per folder | `Photos/2019/…`, one set per year; depth 2: `Music/<Artist>/<Album>` |
 | **Per file** | one set per file | videos, disk images |
 
-- **Auto only: large files on their own and the cap.** *Large files on their own* (≥ 512 MB, on by default) and the
-  cap (8 GB or 10,000 files) limit what Auto merges; with the large-file split off, Auto is "one set for everything"
-  as far as the cap allows. *Per folder* and *Per subfolder* are explicit groupings and keep a folder together
-  however large: ten season folders of 130 GB give ten sets. Only PAR2's own limit (32,768 blocks, so at most that
-  many files) can still split such a group.
+- **Auto** works bottom-up with two limits (Settings):
+  - **Merge target, 512 MB.** Small folders are packed together (subfolders in name order, then the folder's own
+    files) until a set reaches 512 MB; a folder that reaches it on its own is a set of its own, with its small
+    subfolders (`Subs/`). What is left below the target moves up to the parent. Several sets in one folder are
+    numbered `.part1`, `.part2`.
+  - **Per-file limit, 16 GB.** A folder whose own files exceed it (a season of REMUX episodes) is heavy to compute as
+    one set, so each of its files gets a set of its own. It is also the most Auto packs into one set, and Auto packs
+    at most 10,000 files per set.
+  - A group of one file is a per-file set.
+- **Per folder** and **Per subfolder** are explicit groupings and keep a folder together however large: ten season
+  folders of 130 GB give ten sets. Only PAR2's own limit (32,768 blocks, so at most that many files) can split one.
 - **Depth 0** of *Per subfolder* is the chosen folder as one set.
 - **Block size of folder sets:** the smallest multiple of 4 bytes (at least 4 KB) that keeps the set within 32,768
   blocks, found by search (each file rounds up to whole blocks): a 132 GB season gets 32,768 blocks of about 4 MB.
 - A group of one file becomes a per-file set.
 - **Per row** *Regroup ▸ Split per file / per folder / per subfolder* re-plans that row alone, relative to the
   deepest folder holding its files; such rows are marked *regrouped*.
+- The rule replaces the earlier *large files on their own* (≥ 512 MB) and the 8 GB cap: file size alone does not
+  decide; the size of a folder does.
 - **Later:** follow the existing layout (suggest *Per folder* when most sibling folders have MultiPar per-folder
   sets); rules per pattern (`*.mkv` per file).
 
@@ -201,7 +215,7 @@ Rules:
   date suffix: `<Folder>.2026-12-05.par2`.
 - Skipped: `.paride`, `*.par2`, excluded names.
 - Defaults in `root.json`, all editable in *Settings*: redundancy 0.25%, 32,768 blocks per file set, one recovery
-  file per set, strategy auto, thresholds 512 MB / 8 GB / 10,000 files, verify interval 90 days.
+  file per set, strategy auto, Auto limits 512 MB merge target / 16 GB per-file limit / 10,000 files, verify interval 90 days.
 - **Redundancy 0.25% with 32,768 blocks:** bitrot damages a few blocks at a time, so many small blocks and a fraction
   of a percent go far: a 10 GB file gets 320 KB blocks and 82 recovery blocks (26 MB), repairing up to 82 damaged
   blocks. The recovery block count is computed by the app (at least 1) and passed as `-c`, so fractions are exact.
@@ -282,5 +296,4 @@ in parallel.**
 
 - Catalog outside the root: should the choice also be a global default ("never write `.paride`")?
 - Network shares: is one writer at a time acceptable (Windows and Debian never indexing the same share at once)?
-- Default thresholds (512 MB per file, 8 GB / 10,000 files per set): tune against a real disk's file-size
-  distribution.
+- Default Auto limits (512 MB merge target, 16 GB per-file limit): tune against a real disk.

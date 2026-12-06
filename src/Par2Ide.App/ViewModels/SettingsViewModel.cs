@@ -25,9 +25,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         _uniform = config.UniformRecoveryFiles;
         _strategy = StrategyChoice.For(config.DefaultStrategy);
         _depth = config.SubfolderDepth;
-        _largeFilesSeparate = config.LargeFilesSeparate;
-        _largeFileMB = Math.Round(config.PerFileThresholdBytes / MB);
-        _capGB = Math.Round(config.FolderSetMaxBytes / GB, 1);
+        _mergeMB = Math.Round(config.MergeTargetBytes / MB);
+        _perFileGB = Math.Round(config.PerFileFolderBytes / GB, 1);
         _capFiles = config.FolderSetMaxFiles;
         _verifyDays = config.VerifyIntervalDays;
         _media = config.Media;
@@ -71,13 +70,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         RedundancyPercent = (double)Redundancy,
         SourceBlocksPerFile = (int)Blocks,
-        FolderSetMaxBytes = (long)(CapGB * GB),
-        PerFileThresholdBytes = (long)(LargeFileMB * MB),
+        MergeTargetBytes = (long)(MergeMB * MB),
+        PerFileFolderBytes = (long)(PerFileGB * GB),
+        FolderSetMaxFiles = (int)CapFiles,
         FolderRules = [],
     };
 
     /// <summary>For the diagram.</summary>
-    public PlanOptions Options => new() { Mode = Strategy.Mode, Depth = (int)Depth, LargeFilesSeparate = LargeFilesSeparate };
+    public PlanOptions Options => new() { Mode = Strategy.Mode, Depth = (int)Depth };
 
     public ObservableCollection<FolderRuleViewModel> Rules { get; } = [];
 
@@ -90,10 +90,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     // Sets
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsPerSubfolder), nameof(IsAuto), nameof(Options))] private StrategyChoice _strategy;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private decimal _depth;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private bool _largeFilesSeparate;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _largeFileMB;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _capGB;
-    [ObservableProperty] private decimal _capFiles;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _mergeMB;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _perFileGB;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _capFiles;
 
     public IReadOnlyList<StrategyChoice> Strategies => StrategyChoice.All;
     public bool IsPerSubfolder => Strategy.Mode == PlanMode.PerSubfolder;
@@ -119,9 +118,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         UniformRecoveryFiles = Uniform,
         DefaultStrategy = Strategy.Mode,
         SubfolderDepth = (int)Depth,
-        LargeFilesSeparate = LargeFilesSeparate,
-        PerFileThresholdBytes = (long)(LargeFileMB * MB),
-        FolderSetMaxBytes = (long)(CapGB * GB),
+        MergeTargetBytes = (long)(MergeMB * MB),
+        PerFileFolderBytes = (long)(PerFileGB * GB),
         FolderSetMaxFiles = (int)CapFiles,
         VerifyIntervalDays = (int)VerifyDays,
         Media = Media,
@@ -137,8 +135,7 @@ public sealed partial class FolderRuleViewModel(FolderRule rule, Func<FolderRule
     public string Path => Rule.Path;
 
     public string Text => StrategyChoice.For(Rule.Mode).Label.Split(':')[0] +
-                          (Rule.Mode == PlanMode.PerSubfolder ? $", depth {Rule.Depth}" : "") +
-                          (Rule.Mode != PlanMode.Auto ? "" : Rule.LargeFilesSeparate ? ", large files alone" : ", large files included");
+                          (Rule.Mode == PlanMode.PerSubfolder ? $", depth {Rule.Depth}" : "");
 
     [RelayCommand]
     private void Remove() => remove(this);

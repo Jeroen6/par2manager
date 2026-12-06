@@ -7,7 +7,7 @@
 | 3 | SQLite `DELETE` journal + exclusive lock on network roots, WAL locally | SQLite locking over SMB/NFS is unreliable; WAL needs shared memory |
 | 4 | Sets grouped by recovery set ID, names resolved by best base folder | Existing sets use every layout, including multi-folder sets and `-B` |
 | 5 | Index never reads protected data | Indexing a multi-TB disk must take seconds, not hours |
-| 6 | Auto rule: ≥ 512 MB per file; smaller files per folder, recursive, capped at 8 GB / 10,000 files | Movies want their own set; small files want few sets; the PAR2 32,768-block limit makes oversized sets wasteful |
+| 6 | ~~Auto rule: ≥ 512 MB per file, folder sets capped at 8 GB~~, replaced by 33 | |
 | 7 | One heavy job per physical disk; network: one per server | Hard disks and shares are the bottleneck; parallel reads only add seeks |
 | 8 | Always pass `-m` (recovery data + 64 MB, capped); about 2,000 blocks for per-file sets | A small memory limit turns sequential reads into scattered ones; turbo's default (half of RAM) does not budget for several jobs |
 | 9 | Engine: par2cmdline-turbo, run as a process | Same CLI and format as par2cmdline, much faster; process boundary keeps GPL separate |
@@ -33,4 +33,5 @@
 | 29 | Defaults 0.25% redundancy, 32,768 blocks per file set; recovery count passed as `-c` | The owner's practice for bitrot: many small blocks make a small redundancy go far; `-c` makes fractional percentages exact |
 | 30 | Folder rules remembered per folder | Movies are grouped per movie and series per season on the same disk; *Protect all* must do both |
 | 31 | Strategy diagrams computed by the real planner on an example | A drawn picture could drift from what the planner does |
-| 32 | Cap and large-file split apply to Auto only; explicit strategies keep folders together | A season folder of REMUX episodes (130 GB) must be one set when the user asks per folder; only PAR2's block limit may split |
+| 32 | Explicit strategies keep folders together; only Auto applies size limits | A season folder of REMUX episodes (130 GB) must be one set when the user asks per folder; only PAR2's block limit may split |
+| 33 | Auto: pack small folders up to a 512 MB merge target; a folder over 16 GB gets a set per file. Replaces the per-file size rule and the 8 GB cap | Folder size, not file size, decides: a movie folder (one large file and subtitles) is one set, a 130 GB season is per episode, and many small folders end up in a few reasonably sized sets |

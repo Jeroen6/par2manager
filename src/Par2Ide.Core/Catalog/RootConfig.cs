@@ -24,12 +24,16 @@ public sealed record RootConfig
 
     public StorageMedia Media { get; init; } = StorageMedia.Unknown;
 
-    /// <summary>Files at least this large get a per-file set in the auto plan.</summary>
-    public long PerFileThresholdBytes { get; init; } = 512L * 1024 * 1024;
 
-    /// <summary>Upper bound for a folder set: 8 GB = 32,768 blocks of 256 KB.</summary>
-    public long FolderSetMaxBytes { get; init; } = 8L * 1024 * 1024 * 1024;
 
+    /// <summary>Auto: small folders are packed together until a set reaches this size.</summary>
+    public long MergeTargetBytes { get; init; } = 512L * 1024 * 1024;
+
+    /// <summary>Auto: a folder whose own files add up to more than this gets a set per file; also the most Auto
+    /// packs into one set.</summary>
+    public long PerFileFolderBytes { get; init; } = 16L * 1024 * 1024 * 1024;
+
+    /// <summary>Auto: the most files it packs into one set.</summary>
     public int FolderSetMaxFiles { get; init; } = 10_000;
 
     /// <summary>
@@ -58,8 +62,6 @@ public sealed record RootConfig
     /// <summary>For the per-subfolder strategy: 1 = direct subfolders.</summary>
     public int SubfolderDepth { get; init; } = 1;
 
-    /// <summary>Files at or over <see cref="PerFileThresholdBytes"/> get a set of their own.</summary>
-    public bool LargeFilesSeparate { get; init; } = true;
 
     /// <summary>A set not verified for this long counts as overdue.</summary>
     public int VerifyIntervalDays { get; init; } = 90;
@@ -106,7 +108,7 @@ public sealed record RootConfig
 }
 
 /// <summary>A strategy remembered for one folder (relative to the root, '/' separators).</summary>
-public sealed record FolderRule(string Path, PlanMode Mode, int Depth = 1, bool LargeFilesSeparate = false)
+public sealed record FolderRule(string Path, PlanMode Mode, int Depth = 1)
 {
-    public PlanOptions Options => new() { Mode = Mode, Depth = Depth, LargeFilesSeparate = LargeFilesSeparate };
+    public PlanOptions Options => new() { Mode = Mode, Depth = Depth };
 }
