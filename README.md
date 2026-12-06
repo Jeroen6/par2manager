@@ -9,6 +9,7 @@ Spec: (link removed)
 | --- | --- |
 | `src/Par2Ide.Core` | PAR2 packet reader, root indexer, coverage tree. No package dependencies. |
 | `src/Par2Ide.Catalog.Sqlite` | SQLite catalog store (`Microsoft.Data.Sqlite`). |
+| `src/Par2Ide.App` | Avalonia desktop app (`Par2Ide.exe`, engine copied to `par2/`) |
 | `src/Par2Ide.Cli` | `par2ide index <root> [--sets] [--files]`, `par2ide config <root> [--media hdd\|ssd\|network] [--verify-days N]` |
 | `tests/Par2Ide.Core.Tests` | MSTest. Integration tests build a small fixture root (< 1 MB) with par2. |
 | `tests/Par2Ide.Catalog.Sqlite.Tests` | SQLite store and recovery tests. |
@@ -66,7 +67,8 @@ Folders show the worst state below them (damaged > missing parity > dirty > inta
 - [x] Status per member: covered, missing, size mismatch, modified after set; orphans, overlap, excluded names
 - [x] Catalog in `.paride/`: root.json, SQLite, backup, events.jsonl, recovery from backup or log
 - [x] Health per file and folder; relative dates
-- [ ] Media detection on Windows (HDD/SSD); Linux and network detection done
+- [x] Media detection: Windows (seek penalty), Linux (rotational), network
+- [x] Engine adapter, verify / repair / create services, auto planner, CLI
+- [x] Desktop app: tree with health, detail pane, verify / repair / create with plan preview
 - [ ] Incremental re-index (cache parsed par2 files by size + mtime)
-- [ ] Create parity (per node, auto plan), verify, repair via par2cmdline-turbo
-- [ ] Avalonia UI
+- [ ] Repair screen with block map; scheduled verification; several roots

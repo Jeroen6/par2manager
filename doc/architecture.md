@@ -7,7 +7,7 @@
 | `src/Par2Ide.Core` | PAR2 packet reader, root indexer, coverage tree and health, `.paride` folder (config, event log, catalog interface), engine adapter, create planner, verify / repair / create services | .NET only |
 | `src/Par2Ide.Catalog.Sqlite` | SQLite catalog store | Core, Microsoft.Data.Sqlite |
 | `src/Par2Ide.Cli` | `par2ide` command line | Core, Catalog.Sqlite |
-| `src/Par2Ide.App` (planned) | Avalonia desktop app | Core, Catalog.Sqlite |
+| `src/Par2Ide.App` | Avalonia 12 desktop app; engine copied to `par2/` next to it | Core, Catalog.Sqlite |
 | `tests/Par2Ide.Core.Tests` | unit and integration tests | Core |
 | `tests/Par2Ide.Catalog.Sqlite.Tests` | SQLite store and recovery tests | Catalog.Sqlite |
 | `external/par2cmdline-turbo` | PAR2 engine source, git subtree | — |

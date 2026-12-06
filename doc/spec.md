@@ -163,9 +163,10 @@ Rules:
 ## Storage media and concurrency
 
 On first index the app guesses the medium and asks the user to confirm; the answer is saved in `root.json`.
-Detection: Linux reads `/proc/self/mountinfo` and `/sys/dev/block/<dev>/queue/rotational`; network roots are
-recognised by UNC path or file system (`cifs`, `nfs`, …). Windows HDD/SSD detection is still to do. USB enclosures
-often report the wrong type, which is why the app asks.
+Detection: Windows asks the volume's disk for its seek penalty (`IOCTL_STORAGE_QUERY_PROPERTY`, no administrator
+rights needed); Linux reads `/proc/self/mountinfo` and `/sys/dev/block/<dev>/queue/rotational`; network roots are
+recognised by UNC path, drive type or file system (`cifs`, `nfs`, …). USB enclosures often report the wrong type or
+none, which is why the medium can be changed in the status bar.
 
 **One heavy job (create, verify or repair) at a time per queue; different queues run in parallel.**
 
