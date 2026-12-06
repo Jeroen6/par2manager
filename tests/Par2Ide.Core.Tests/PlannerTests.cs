@@ -181,6 +181,16 @@ public sealed class CreatePlannerTests
     }
 
     [TestMethod]
+    public void Per_subfolder_set_lives_in_the_subfolder_even_when_its_files_are_deeper()
+    {
+        var index = Index(("p/project-1/src/a.cs", 1 * KB), ("p/project-1/src/b.cs", 1 * KB),
+                          ("p/project-2/src/c.cs", 1 * KB), ("p/project-2/src/d.cs", 1 * KB));
+        var plan = Planner().Plan(index, "p", new PlanOptions { Mode = PlanMode.PerSubfolder });
+        CollectionAssert.AreEquivalent(new[] { "p/project-1/project-1.par2", "p/project-2/project-2.par2" }, Paths(plan));
+        Assert.AreEqual("p/project-1", plan.Sets[0].BaseFolder);
+    }
+
+    [TestMethod]
     public void Per_subfolder_over_the_cap_splits_along_subfolders()
     {
         var files = new List<(string, long)>();

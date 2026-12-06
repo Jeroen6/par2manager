@@ -159,6 +159,7 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
         var small = files.Where(f => !Alone(f)).ToList();
 
         var groups = new List<Group>();
+        var anchors = new HashSet<string>(StringComparer.Ordinal); // per subfolder: the set lives in the subfolder itself
         switch (options.Mode)
         {
             case PlanMode.PerFolder:
@@ -168,14 +169,17 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
             case PlanMode.PerSubfolder:
                 int depth = Math.Max(1, options.Depth);
                 foreach (var sub in small.GroupBy(f => SubfolderKey(f, scopeFolder, depth)))
+                {
+                    anchors.Add(sub.Key);
                     Merge(sub.Key, sub, groups);
+                }
                 break;
             default:
                 Merge(scopeFolder, small, groups);
                 break;
         }
         foreach (var g in groups.OrderBy(g => g.Files[0].RelPath, StringComparer.Ordinal))
-            sets.Add(g.Files.Count == 1 ? PerFile(g.Files[0], taken) : PerFolder(g, taken));
+            sets.Add(g.Files.Count == 1 ? PerFile(g.Files[0], taken) : PerFolder(g, taken, anchors.Contains(g.Path) ? g.Path : null));
         return sets;
     }
 
@@ -257,10 +261,11 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
         return Make(PlannedStrategy.PerFile, RootIndexer.DirName(f.RelPath), f.RelPath + ".par2", [f], blockSize, source, taken);
     }
 
-    private PlannedSet PerFolder(Group g, HashSet<string> taken)
+    /// <param name="anchor">Folder to put the set in; default: the deepest folder holding all its files.</param>
+    private PlannedSet PerFolder(Group g, HashSet<string> taken, string? anchor = null)
     {
         g.Files.Sort((a, b) => string.CompareOrdinal(a.RelPath, b.RelPath));
-        string baseFolder = CommonFolder(g.Files.Select(f => f.RelPath));
+        string baseFolder = anchor ?? CommonFolder(g.Files.Select(f => f.RelPath));
         string name = baseFolder.Length == 0 ? "root" : RootIndexer.FileName(baseFolder);
         if (g.Part > 0) name += $".part{g.Part}";
         string par2 = (baseFolder.Length == 0 ? "" : baseFolder + "/") + name + ".par2";
