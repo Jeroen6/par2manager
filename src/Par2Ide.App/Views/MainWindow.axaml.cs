@@ -15,6 +15,30 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        JobsPanel.Height = Settings.Load().JobsPanelHeight;
+        // The grip resizes the jobs panel: dragging up makes it taller. Kept between 90 px and all but 200 px of
+        // the window, and remembered.
+        double? dragStart = null, startHeight = null;
+        JobsGrip.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(JobsGrip).Properties.IsLeftButtonPressed) return;
+            dragStart = e.GetPosition(this).Y;
+            startHeight = JobsPanel.Bounds.Height;
+            e.Pointer.Capture(JobsGrip);
+            e.Handled = true;
+        };
+        JobsGrip.PointerMoved += (_, e) =>
+        {
+            if (dragStart is not { } y0 || startHeight is not { } h0) return;
+            JobsPanel.Height = Math.Clamp(h0 + y0 - e.GetPosition(this).Y, 90, Math.Max(90, Bounds.Height - 200));
+        };
+        JobsGrip.PointerReleased += (_, e) =>
+        {
+            if (dragStart is null) return;
+            dragStart = startHeight = null;
+            e.Pointer.Capture(null);
+            (Settings.Load() with { JobsPanelHeight = JobsPanel.Height }).Save();
+        };
         // Right-click selects the row under the pointer, so the context menu acts on it.
         Tree.AddHandler(PointerPressedEvent, (_, e) =>
         {

@@ -8,6 +8,9 @@ public sealed record Settings
     public string? LastRoot { get; init; }
     public string? EnginePath { get; init; }
 
+    /// <summary>Height of the jobs panel, as last dragged.</summary>
+    public double JobsPanelHeight { get; init; } = 230;
+
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Par2Ide", "settings.json");
 

@@ -49,9 +49,15 @@
     </Border>
 
     <!-- Jobs -->
-    <Border DockPanel.Dock="Bottom" Background="#FAFBFC" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Height="230"
+    <Border x:Name="JobsPanel" DockPanel.Dock="Bottom" Background="#FAFBFC" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Height="230"
             IsVisible="{Binding Jobs.IsOpen, FallbackValue=False}">
-      <DockPanel DataContext="{Binding Jobs}" x:DataType="vm:JobsViewModel" Margin="14,8,14,6">
+      <DockPanel DataContext="{Binding Jobs}" x:DataType="vm:JobsViewModel">
+        <!-- Grip: drag to resize the panel. -->
+        <Border x:Name="JobsGrip" DockPanel.Dock="Top" Height="8" Background="Transparent" Cursor="SizeNorthSouth"
+                ToolTip.Tip="Drag to resize">
+          <Border Width="36" Height="4" CornerRadius="2" Background="#C9CED6" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <DockPanel Margin="14,0,14,6">
         <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="0,0,0,6">
           <TextBlock Text="Jobs" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
           <TextBlock Grid.Column="1" Text="{Binding Summary}" Classes="label" VerticalAlignment="Center" Margin="12,0,0,0" />
@@ -66,7 +72,7 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:JobViewModel">
                 <Border BorderBrush="#ECEEF1" BorderThickness="0,0,0,1" Padding="4,4">
-                  <Grid ColumnDefinitions="64,*,140,130,32">
+                  <Grid ColumnDefinitions="64,*,140,140,32">
                     <TextBlock Grid.Column="0" Text="{Binding Kind}" Classes="label" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                       <TextBlock Text="{Binding Title}" Classes="mono" FontSize="12.5" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
@@ -75,15 +81,18 @@
                     </StackPanel>
                     <TextBlock Grid.Column="2" Text="{Binding State}" Foreground="{Binding StateBrush}" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" />
                     <ProgressBar Grid.Column="3" Minimum="0" Maximum="100" Value="{Binding Percent}" Height="6" MinHeight="6"
-                                 IsVisible="{Binding IsRunning}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                 MinWidth="0" IsVisible="{Binding IsRunning}" VerticalAlignment="Center" Margin="0,0,12,0" />
                     <Button Grid.Column="4" Content="✕" Command="{Binding CancelCommand}" IsVisible="{Binding !IsFinished}"
-                            Padding="6,1" FontSize="11" ToolTip.Tip="Cancel this job" HorizontalAlignment="Right" />
+                            Width="28" Height="24" MinWidth="0" Padding="0" HorizontalAlignment="Right"
+                            FontSize="11" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            ToolTip.Tip="Cancel this job" />
                   </Grid>
                 </Border>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </ScrollViewer>
+        </DockPanel>
       </DockPanel>
     </Border>
 
