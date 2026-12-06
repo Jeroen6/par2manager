@@ -24,6 +24,7 @@
 // Verify dates in the past are written to the catalog after a real verify of the set (the engine has to report it
 // OK); only the date is set back, so the tree shows "3 weeks ago" or "7 months ago" instead of "today".
 
+#:property PublishAot=false
 #:project ../src/Par2Ide.Core/Par2Ide.Core.csproj
 #:project ../src/Par2Ide.Catalog.Sqlite/Par2Ide.Catalog.Sqlite.csproj
 
