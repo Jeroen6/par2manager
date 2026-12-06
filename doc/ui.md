@@ -37,8 +37,8 @@ Mock-ups: (link removed) (*Tree view* is the current direction; the
 | Icon | State | Colour |
 | --- | --- | --- |
 | Filled circle with check | Intact | green |
-| Ring with a centre dot | Never verified | blue |
-| Circle with a spiderweb | Verify overdue (dust) | amber |
+| Filled circle with ? | Never verified | blue |
+| Filled circle with an hourglass | Verify overdue | amber |
 | Filled circle with Δ | Changed since parity was made | magenta |
 | Dashed empty circle | No parity | grey |
 | Ring with a slash (∅) | File gone from disk | slate |
