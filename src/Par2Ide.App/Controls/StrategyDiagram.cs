@@ -34,15 +34,15 @@ public sealed class StrategyDiagram : Control
         ("readme.txt", 4 * KB),
         ("Movie (2021)/Movie.mkv", 4 * GB),
         ("Movie (2021)/Movie.srt", 80 * KB),
-        ("Show/Season 1/E01.mkv", 2 * GB),
-        ("Show/Season 1/E02.mkv", 2 * GB),
+        ("Show/Season 1/E01.mkv", 1536 * MB),
+        ("Show/Season 1/E02.mkv", 1536 * MB),
         ("Show/Season 1/E01.srt", 60 * KB),
-        ("Show/Season 2/E01.mkv", 2 * GB),
-        ("Show/Season 2/E02.mkv", 2 * GB),
+        ("Show/Season 2/E01.mkv", 1536 * MB),
+        ("Show/Season 2/E02.mkv", 1536 * MB),
     ];
 
     private static readonly IBrush[] Palette =
-        ["#1565C0", "#2E7D32", "#C62828", "#8A5300", "#6A1B9A", "#00838F", "#AD1457", "#4E5B31", "#5D4037", "#283593"]
+        new[] { "#1565C0", "#2E7D32", "#C62828", "#8A5300", "#6A1B9A", "#00838F", "#AD1457", "#4E5B31", "#5D4037", "#283593" }
             .Select(c => (IBrush)new SolidColorBrush(Color.Parse(c))).ToArray();
 
     private static readonly IBrush Ink = new SolidColorBrush(Color.Parse("#2B3038"));
@@ -67,10 +67,10 @@ public sealed class StrategyDiagram : Control
         for (int i = 0; i < plan.Sets.Count; i++)
             foreach (var f in plan.Sets[i].Files) colour[f.RelPath] = Palette[i % Palette.Length];
 
-        double treeWidth = Math.Min(270, Bounds.Width * 0.48);
+        double treeWidth = Math.Min(225, Bounds.Width * 0.42);
         double y = Pad;
         Text(context, "Example folder", Pad, y, 11, Muted, Ui);
-        Text(context, $"{plan.Sets.Count} set{(plan.Sets.Count == 1 ? "" : "s")} written", treeWidth + Pad, y, 11, Muted, Ui);
+        Text(context, $"{plan.Sets.Count} set{(plan.Sets.Count == 1 ? "" : "s")} written · files per set", treeWidth + Pad, y, 11, Muted, Ui);
         y += Row;
 
         foreach (var (depth, name, rel, size) in Rows())
@@ -83,7 +83,7 @@ public sealed class StrategyDiagram : Control
                 var brush = colour.GetValueOrDefault(rel, Muted);
                 context.DrawRectangle(brush, null, new Rect(x, y + 4, Chip, Chip), 2, 2);
                 Text(context, name, x + Chip + 5, y, 12, Ink, Mono);
-                Text(context, Size(size), treeWidth - 50, y, 11, Muted, Ui);
+                Text(context, Size(size), treeWidth - 52, y, 11, Muted, Ui);
             }
             y += Row;
         }
@@ -95,8 +95,8 @@ public sealed class StrategyDiagram : Control
             var set = plan.Sets[i];
             var brush = Palette[i % Palette.Length];
             context.DrawRectangle(brush, null, new Rect(treeWidth + Pad, ly + 4, Chip, Chip), 2, 2);
-            var label = $"{set.Par2Path}  ·  {set.Files.Count} file{(set.Files.Count == 1 ? "" : "s")}";
-            Text(context, label, treeWidth + Pad + Chip + 6, ly, 11.5, brush, Mono, maxWidth: Bounds.Width - treeWidth - Pad * 2 - Chip - 6);
+            var label = $"{set.Par2Path} · {set.Files.Count}";
+            Text(context, label, treeWidth + Pad + Chip + 6, ly, 11, brush, Mono, maxWidth: Bounds.Width - treeWidth - Pad * 2 - Chip - 6);
         }
     }
 

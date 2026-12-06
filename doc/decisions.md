@@ -27,6 +27,9 @@
 | 23 | Empty files are excluded like `Thumbs.db` | par2 skips them, so they stayed *no parity* forever and turned every parent folder grey |
 | 24 | Engine runs at idle CPU priority | Creating or verifying parity must not make the computer sluggish; it still gets idle cores |
 | 25 | Four grouping strategies (auto, per folder, per subfolder with depth, per file), cap applies to all | Per-folder-recursive without merging was missing; *one set* equals auto without the large-file split |
-| 26 | Default redundancy 5%, one recovery file per set | Bitrot damages a few blocks; 10% doubled the parity for no gain. One `.vol` file keeps folders tidy |
+| 26 | ~~Default redundancy 5%~~ (see 29), one recovery file per set | One `.vol` file keeps folders tidy |
 | 27 | Settings per root in `root.json`, edited in a Settings window | They describe the disk and must travel with it |
 | 28 | Exclusions accept wildcards and root-relative paths | Release notes (`info.txt`, `*.nfo`) should not turn folders grey |
+| 29 | Defaults 0.25% redundancy, 32,768 blocks per file set; recovery count passed as `-c` | The owner's practice for bitrot: many small blocks make a small redundancy go far; `-c` makes fractional percentages exact |
+| 30 | Folder rules remembered per folder | Movies are grouped per movie and series per season on the same disk; *Protect all* must do both |
+| 31 | Strategy diagrams computed by the real planner on an example | A drawn picture could drift from what the planner does |

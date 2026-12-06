@@ -69,7 +69,12 @@ Opened from *Protect all unprotected*, from the detail pane, or from the context
 Per folder / Per subfolder / Per file*.
 
 - Top: *Strategy* (with a one-line explanation), *Depth* for per subfolder, *Redundancy* (from Settings, changeable
-  for this plan), *Files of 512 MB or more get a set of their own*. Every change re-plans at once.
+  for this plan, in 0.25% steps), *Files of 512 MB or more get a set of their own*, *Follow the strategies remembered
+  for …* (when folder rules exist below), *Remember this strategy for <folder>* (or *Make this the default* at the
+  root). Every change re-plans at once.
+- **Strategy diagram** beside them: the planner runs on an example folder (a movie with subtitles, a show with two
+  seasons, a loose file) with the root's settings; every file is coloured by its set and a legend lists the par2
+  files that would be written. It shows the consequences of strategy, depth, the large-file option and the cap.
 - One row per planned set: par2 file, kind (*File*, *Folder*, *Folders* for a multi-folder set), files, data, parity,
   and *Regroup ▸ Split per file / per folder / per subfolder*; regrouped rows are marked.
 - Footer: cap and recovery files from Settings; totals (sets, files, data, parity at N%); *Cancel*, *Create N sets*.
@@ -79,8 +84,11 @@ Per folder / Per subfolder / Per file*.
 
 Header button *Settings*. Per root, stored in `.paride/root.json` so they travel with the disk.
 
-- **Protection:** redundancy (with what it means for a 10 GB file), recovery files per set, equal or doubling sizes.
-- **Sets:** default strategy and depth, large files on their own from N MB, largest folder set (GB, files).
+- **Protection:** redundancy, blocks per file set, recovery files per set, equal or doubling sizes; a line computes
+  what they mean for a 10 GB file (block size, recovery blocks, parity size including checksums).
+- **Sets:** default strategy and depth, large files on their own from N MB, largest folder set (GB, files), with the
+  strategy diagram.
+- **Folder rules:** strategies remembered per folder, with *Remove*.
 - **Verification:** verify again after N days, medium, parallel verifies.
 - **Never needs parity:** exclusion patterns, one per line. Saving re-indexes when they changed.
 

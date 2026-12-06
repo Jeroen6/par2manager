@@ -196,10 +196,17 @@ Rules:
 - A per-folder set covers only uncovered files, so sets never overlap. If `<Folder>.par2` exists, the new set gets a
   date suffix: `<Folder>.2026-12-05.par2`.
 - Skipped: `.paride`, `*.par2`, excluded names.
-- Defaults in `root.json`, all editable in *Settings*: redundancy 5%, one recovery file per set, strategy auto,
-  thresholds 512 MB / 8 GB / 10,000 files, verify interval 90 days.
-- **Redundancy 5%:** bitrot damages a few blocks at a time; 5% of a 2,000-block per-file set is 100 recovery blocks.
-  More only pays against larger damage (bad sectors, a damaged stretch of disk).
+- Defaults in `root.json`, all editable in *Settings*: redundancy 0.25%, 32,768 blocks per file set, one recovery
+  file per set, strategy auto, thresholds 512 MB / 8 GB / 10,000 files, verify interval 90 days.
+- **Redundancy 0.25% with 32,768 blocks:** bitrot damages a few blocks at a time, so many small blocks and a fraction
+  of a percent go far: a 10 GB file gets 320 KB blocks and 82 recovery blocks (26 MB), repairing up to 82 damaged
+  blocks. The recovery block count is computed by the app (at least 1) and passed as `-c`, so fractions are exact.
+  The cost of many blocks is the checksum table, 20 bytes per block (640 KB at 32,768) in the index file and in every
+  recovery file; the parity estimate includes it.
+- **Folder rules** (`folderRules` in `root.json`): a strategy remembered for a folder from the create preview, e.g.
+  `Movies` per subfolder (a set per movie) and `Series` per subfolder depth 2 (a set per season). A plan of a folder
+  at or above a rule groups the rule's subtree by it (optional in the preview); a folder below a rule starts from
+  it, with a per-subfolder depth reduced by the levels in between.
 - **Recovery files:** `-n` per set (1–31, default 1: an index file plus one `.vol` file, the fewest files on disk),
   equal (`-u`) or doubling sizes. Clamped to the set's recovery block count.
 - Large per-file sets use 2,000–4,000 source blocks, not the maximum (see Memory and I/O).
