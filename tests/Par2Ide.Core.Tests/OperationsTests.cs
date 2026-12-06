@@ -241,6 +241,25 @@ public sealed class OperationsTests
     }
 
     [TestMethod]
+    public async Task Create_jobs_report_progress_while_running()
+    {
+        var bytes = new byte[40 << 20];
+        new Random(2).NextBytes(bytes);
+        File.WriteAllBytes(P("photos/big.bin"), bytes);
+        using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());
+        var plan = new CreatePlanner(paride.Config).Plan(paride.Index(), "photos/big.bin");
+        using var queue = new JobQueue(() => 1);
+        var seen = new System.Collections.Concurrent.ConcurrentQueue<(JobState State, string Phase, double Percent)>();
+        queue.Changed += j => seen.Enqueue((j.State, j.Phase, j.Percent));
+        var job = queue.Create(paride, _engine!, plan.Sets.Single(), plan);
+        await queue.WhenIdleAsync();
+        Assert.AreEqual(JobState.Succeeded, job.State, job.Result);
+        var running = seen.Where(e => e.State == JobState.Running && e.Percent is > 0 and < 100).ToList();
+        Assert.IsTrue(running.Count >= 3, $"progress while running: {string.Join(" | ", seen)}");
+        Assert.IsTrue(running.All(e => e.Phase == "Computing"));
+    }
+
+    [TestMethod]
     public async Task Parallel_verifies_record_every_set_once()
     {
         // Three more per-file sets next to the folder set: four sets, verified four at a time.

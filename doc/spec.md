@@ -274,6 +274,11 @@ in parallel.**
 - **Always pass `-m`.** par2cmdline defaults to 16 MB; par2cmdline-turbo defaults to half of physical memory, which is
   fine for one job but not for several. Par2 IDE passes `recovery data + 64 MB`, capped at a budget of a quarter of
   available memory (256 MB – 4 GB): an 8 GB set at 10% needs about 800 MB and is then read in one sequential pass.
+- **One pass needs more than the recovery data.** par2cmdline-turbo processes a set in one pass only when `-m` covers
+  block size × (recovery blocks + 2 + up to 24 staging buffers); below that it first reads every file in full to
+  hash it (progress printed without a label) and then reads everything again. The planner passes at least that
+  much (plus 16 MB) within the budget: a 130 GB season with 4.9 MB blocks and 82 recovery blocks gets about 530 MB
+  instead of 466 MB, and is read once instead of twice. Blocks over 32 MB always mean two passes.
 - **Why:** when the recovery data does not fit, the engine works in slices of roughly `-m` ÷ recovery blocks, reading
   that much from every source block per step. At 16 MB and 3,277 recovery blocks that is about 5 KB per read,
   scattered over the whole set, which is very slow on a hard disk.

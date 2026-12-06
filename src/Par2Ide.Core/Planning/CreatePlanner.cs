@@ -61,6 +61,12 @@ public sealed record PlannedSet
     public required int RecoveryBlocks { get; init; }
     public required int MemoryMB { get; init; }
 
+    /// <summary>
+    /// The engine reads the data once. Otherwise (memory budget too small, or blocks over 32 MB) it reads every file
+    /// in full to hash it first, then again to compute recovery data.
+    /// </summary>
+    public bool SinglePass { get; init; } = true;
+
     /// <summary>Re-planned by hand in the preview (a per-row button).</summary>
     public bool Regrouped { get; init; }
 
@@ -394,7 +400,8 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
             RecoveryBlocks = recovery,
             RecoveryFiles = Math.Clamp(config.RecoveryFileCount, 1, Math.Min(31, recovery)),
             // Recovery data in memory means one sequential pass over the data (doc/spec.md, Memory and I/O).
-            MemoryMB = (int)Math.Clamp(recoveryMB + 64, 64, MemoryBudgetMB),
+            MemoryMB = (int)Math.Clamp(Math.Max(recoveryMB + 64, SinglePassMB(blockSize, recovery, sourceBlocks)), 64, MemoryBudgetMB),
+            SinglePass = SinglePassMB(blockSize, recovery, sourceBlocks) <= MemoryBudgetMB && blockSize <= Par2MaxChunk,
         };
     }
 
@@ -426,6 +433,17 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
 
     private static long Ceil(long a, long b) => (a + b - 1) / b;
     private static long RoundUp4(long v) => (v + 3) / 4 * 4;
+
+    /// <summary>par2cmdline-turbo's largest chunk for single-pass processing (MAX_CHUNK_SIZE).</summary>
+    private const long Par2MaxChunk = 32L << 20;
+
+    /// <summary>
+    /// Memory (-m) for which par2cmdline-turbo processes a set in one pass and hashes while it does: block size ×
+    /// (recovery blocks + 2 transfer buffers + up to 24 staging buffers), see CalculateProcessBlockSize in
+    /// external/par2cmdline-turbo/src/par2creator.cpp; plus 16 MB of room.
+    /// </summary>
+    private static long SinglePassMB(long blockSize, int recoveryBlocks, int sourceBlocks) =>
+        Ceil(blockSize * (recoveryBlocks + 2L + Math.Min(24, sourceBlocks + 1)), 1024 * 1024) + 16;
 
     private static int DefaultMemoryBudgetMB()
     {

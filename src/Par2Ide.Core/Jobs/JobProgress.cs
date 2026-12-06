@@ -11,17 +11,34 @@ public sealed class JobProgress(JobKind kind, IProgress<Par2Progress> target) : 
 {
     private double _overall;
     private bool _rebuilt;
+    private bool _hashed;
 
     public void Report(Par2Progress p)
     {
         (string label, double? overall) = kind switch
         {
             JobKind.Verify => p.Phase == "Scanning" ? ("Checking", p.Percent) : ("Loading", null),
-            JobKind.Create => p.Phase == "Processing" ? ("Computing", p.Percent) : ("Opening", null),
+            JobKind.Create => Create(p),
             _ => Repair(p),
         };
         if (overall is { } o) _overall = Math.Clamp(Math.Max(_overall, o), 0, 100);
         target.Report(new Par2Progress(label, Math.Round(_overall, 1)));
+    }
+
+    /// <summary>
+    /// Create reads the data once ("Processing"), or, when the memory limit does not allow one pass, twice: first a
+    /// hashing pass with unlabelled progress, then "Processing". Two passes share the bar half and half.
+    /// </summary>
+    private (string, double?) Create(Par2Progress p)
+    {
+        switch (p.Phase)
+        {
+            case "Hashing":
+                _hashed = true;
+                return ("Reading", p.Percent * 0.5);
+            case "Processing": return ("Computing", _hashed ? 50 + p.Percent * 0.5 : p.Percent);
+            default: return ("Opening", null);
+        }
     }
 
     /// <summary>Repair stages and their share: check 30%, solve 5%, rebuild 45%, re-check 20%.</summary>

@@ -17,6 +17,9 @@ public sealed partial class Par2OutputParser
     [GeneratedRegex(@"^(Loading|Scanning|Processing|Repairing|Constructing|Solving|Opening|Hashing|Computing)\s*:\s*(\d+(?:\.\d+)?)%")]
     private static partial Regex ProgressLine();
 
+    [GeneratedRegex(@"^(\d+(?:\.\d+)?)%$")]
+    private static partial Regex BareProgressLine();
+
     [GeneratedRegex(@"^Target: ""(?<name>.+)"" - (?<verdict>found|missing|damaged)\.(?: Found (?<found>\d+) of (?<total>\d+) data blocks\.)?")]
     private static partial Regex TargetLine();
 
@@ -41,6 +44,11 @@ public sealed partial class Par2OutputParser
         var m = ProgressLine().Match(line);
         if (m.Success)
             return new Par2Progress(m.Groups[1].Value, double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture));
+
+        // Create without single-pass memory hashes every file first and prints its progress without a label.
+        m = BareProgressLine().Match(line);
+        if (m.Success)
+            return new Par2Progress("Hashing", double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture));
 
         if (line.StartsWith("Verifying repaired files", StringComparison.Ordinal)) { _inRepairedSection = true; return null; }
         if (line == "Repair complete.") { _repairComplete = true; return null; }

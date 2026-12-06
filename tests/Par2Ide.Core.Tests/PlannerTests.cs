@@ -242,6 +242,21 @@ public sealed class CreatePlannerTests
     }
 
     [TestMethod]
+    public void Season_sets_get_enough_memory_for_one_pass_over_the_data()
+    {
+        var season = new CreatePlanner(new RootConfig()) { MemoryBudgetMB = 4096 }
+            .Plan(Series(), "", new PlanOptions { Mode = PlanMode.PerFolder }).Sets[0];
+        long needed = season.BlockSize * (season.RecoveryBlocks + 2L + 24) / (1024 * 1024);
+        Assert.IsTrue(season.MemoryMB >= needed, $"{season.MemoryMB} MB for {needed} MB: par2 would read the data twice");
+        Assert.IsTrue(season.SinglePass);
+
+        var tight = new CreatePlanner(new RootConfig()) { MemoryBudgetMB = 256 }
+            .Plan(Series(), "", new PlanOptions { Mode = PlanMode.PerFolder }).Sets[0];
+        Assert.AreEqual(256, tight.MemoryMB);
+        Assert.IsFalse(tight.SinglePass, "over the budget: two passes, and the plan knows it");
+    }
+
+    [TestMethod]
     public void Explicit_strategies_name_a_one_file_set_after_its_folder()
     {
         var index = Index(("folder1/file1", 50 * MB), ("folder2/file2.a", 50 * MB), ("folder2/file2.b", 50 * MB));

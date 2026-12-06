@@ -203,4 +203,21 @@ public sealed class JobQueueTests
         CollectionAssert.AreEqual(new[] { 0, 0.1, 50, 100 }, seen.Select(p => p.Percent).ToArray());
         Assert.AreEqual("Computing", seen[^1].Phase);
     }
+
+    [TestMethod]
+    public void Two_pass_create_shares_the_bar_between_reading_and_computing()
+    {
+        var seen = Map(JobKind.Create, ("Opening", 0), ("Hashing", 1), ("Hashing", 100), ("Processing", 1), ("Processing", 100));
+        CollectionAssert.AreEqual(new[] { 0, 0.5, 50, 50.5, 100 }, seen.Select(p => p.Percent).ToArray());
+        CollectionAssert.AreEqual(new[] { "Opening", "Reading", "Reading", "Computing", "Computing" }, seen.Select(p => p.Phase).ToArray());
+    }
+
+    [TestMethod]
+    public void Unlabelled_percentages_are_the_hashing_pass()
+    {
+        var parser = new Par2OutputParser();
+        Assert.AreEqual(new Par2Progress("Hashing", 42.3), parser.Feed("42.3%"));
+        Assert.AreEqual(new Par2Progress("Processing", 7.5), parser.Feed("Processing: 7.5%"));
+        Assert.IsNull(parser.Feed("Wrote 366240 bytes to disk"));
+    }
 }

@@ -38,3 +38,4 @@
 | 34 | Strategy diagram as a skeleton tree: placeholder bars, no names, no size column | Names were read instead of the structure; without them only the coloured par2 rows stand out |
 | 35 | Job queue per root, strict order, verifies parallel and create/repair exclusive | The window stays usable during hours of work; strict order keeps creates from being starved; one queue per root matches one disk or server |
 | 36 | A cancelled or failed create removes the par2 files it wrote | A half-written set would show up as a broken set at the next index |
+| 37 | Create memory covers par2's single-pass requirement, not just the recovery data | Below it the engine reads the data twice (once silently); for network seasons that doubled the time and showed no progress |
