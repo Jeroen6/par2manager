@@ -170,3 +170,20 @@ public sealed class CatalogTests
         }
     }
 }
+
+[TestClass]
+public sealed class MediaDetectorTests
+{
+    [TestMethod]
+    public void Detects_the_medium_of_the_temp_folder()
+    {
+        var media = MediaDetector.Detect(Path.GetTempPath());
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux()) Assert.Inconclusive("Windows and Linux only.");
+        // Containers and VMs may hide the disk type (overlay file systems, virtual disks); a real machine reports one.
+        if (media == StorageMedia.Unknown) Assert.Inconclusive("The disk did not report a type here.");
+        Assert.IsTrue(media is StorageMedia.Hdd or StorageMedia.Ssd or StorageMedia.Network);
+    }
+
+    [TestMethod]
+    public void Unc_paths_are_network() => Assert.AreEqual(StorageMedia.Network, MediaDetector.Detect(@"\\nas\media"));
+}
