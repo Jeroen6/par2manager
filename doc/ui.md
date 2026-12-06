@@ -67,8 +67,11 @@ cancel per job. For now the status bar shows one combined line.
 
 Opened from *Protect all unprotected* or *Create parity…* on a node.
 
-- Settings: rule (auto / all per file / all per folder), per-file threshold (512 MB), folder-set cap
-  (8 GB · 10,000 files), redundancy (10%), memory per job.
+- Settings: strategy (*Auto*, *Per folder*, *Per subfolder* with depth, *One set*, *Per file*; see spec, Grouping
+  strategies), *Large files on their own* with its threshold (512 MB), folder-set cap (8 GB · 10,000 files),
+  redundancy (10%), memory per job. Changing a setting re-plans at once.
+- The context menu's *Create parity* becomes a submenu with the strategies, opening the plan with that strategy
+  chosen.
 - One row per planned set: folder, files, data size, a *File / Folder* toggle (marked *changed from auto* when
   flipped), the par2 files to write, parity size.
 - Totals: number of sets, data read, parity written, free space afterwards (with a warning when it does not fit),

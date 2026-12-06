@@ -160,6 +160,34 @@ below) or **auto for all uncovered**.
 5. **Block size:** per-file sets about 2,000 blocks; folder sets the smallest multiple of 4 bytes (at least 4 KB)
    that keeps the set within the PAR2 block limit.
 
+### Planned: grouping strategies
+
+Today the plan always starts from the auto rule, and each row only toggles between *one set per file* and *one set
+for all files of this row*. Missing: one set per folder, recursively, without merging folders together. The plan
+gets a strategy choice instead, applied to the clicked node (or the whole root):
+
+| Strategy | Sets made below the chosen folder | Typical layout |
+| --- | --- | --- |
+| **Auto** (default) | as now: large files per file, small files merged upward in capped folder sets | mixed content |
+| **Per folder** | one set per folder holding its own files only; subfolders get their own sets, never merged | MultiPar's usual layout; albums, shoots |
+| **Per subfolder** | one set per direct subfolder, covering its whole subtree; loose files in the chosen folder form one more set | `Photos/2019/…`, one set per year or project |
+| **One set** | one set for everything below, multi-folder | a small folder that belongs together |
+| **Per file** | one set per file | videos, disk images |
+
+- **Large files on their own** (≥ 512 MB, checkbox, on by default) applies to every strategy except *Per file*: such
+  files leave their folder group and get a per-file set, as in auto.
+- **The cap still holds** in every strategy: a group over 8 GB or 10,000 files is split into `.partN` sets, in name
+  order (for *Per subfolder* and *One set* first along subfolder boundaries, so a part is a set of whole subfolders
+  where possible).
+- **Depth** for *Per subfolder*: 1 by default (direct subfolders); 2 gives `Music/<Artist>/<Album>` one set per album.
+- **Output** is the same as today: `<Folder>.par2` in the deepest folder that holds all files of the set; a group of
+  one file becomes a per-file set.
+- **Per row** the toggle gains *Split per folder* and *Split per subfolder* next to *Split per file* and *Make one
+  set*, so a single row can be re-planned without changing the whole plan.
+- **Later:** follow the existing layout. When most sibling folders already have a MultiPar per-folder set, offer
+  *Per folder* as the suggestion for the uncovered ones ("matches 14 of 16 neighbours"). Rules per pattern
+  (`*.mkv` per file) belong there too.
+
 The cap exists because PAR2 allows at most 32,768 source blocks per set, so block size grows with set size:
 
 | Set size | Smallest possible block | Consequence |
