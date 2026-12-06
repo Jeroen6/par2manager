@@ -69,12 +69,18 @@
           <TextBlock Grid.Row="1" Text="Subfolder depth" IsVisible="{Binding IsPerSubfolder}" />
           <NumericUpDown Grid.Row="1" Grid.Column="1" Value="{Binding Depth}" Minimum="0" Maximum="9" Increment="1" FormatString="0"
                          Width="130" HorizontalAlignment="Left" IsVisible="{Binding IsPerSubfolder}" />
-          <TextBlock Grid.Row="2" Text="Auto: pack folders up to" />
-          <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="8">
-            <NumericUpDown Value="{Binding MergeMB}" Minimum="1" Maximum="1048576" Increment="128" FormatString="0" Width="150" />
-            <TextBlock Text="MB; a folder of this size or more is a set of its own" VerticalAlignment="Center" Classes="hint" />
+          <TextBlock Grid.Row="2" Text="Auto: pack folders up to" VerticalAlignment="Top" Margin="0,8,12,0" />
+          <StackPanel Grid.Row="2" Grid.Column="1" Spacing="4">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <NumericUpDown Value="{Binding MergeMB}" Minimum="1" Maximum="1048576" Increment="128" FormatString="0" Width="150" />
+              <TextBlock Text="MB; a folder of this size or more is a set of its own" VerticalAlignment="Center" Classes="hint" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <NumericUpDown Value="{Binding CapFiles}" Minimum="10" Maximum="32000" Increment="1000" FormatString="0" Width="150" />
+              <TextBlock Text="files at most in one set" VerticalAlignment="Center" Classes="hint" />
+            </StackPanel>
           </StackPanel>
-          <TextBlock Grid.Row="3" Text="Auto: a set per file" />
+          <TextBlock Grid.Row="3" Text="Auto: a set per file" VerticalAlignment="Top" Margin="0,8,12,0" />
           <StackPanel Grid.Row="3" Grid.Column="1" Spacing="4">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock Text="for files of" VerticalAlignment="Center" Classes="hint" Width="110" />
@@ -85,11 +91,6 @@
               <TextBlock Text="in folders over" VerticalAlignment="Center" Classes="hint" Width="110" />
               <NumericUpDown Value="{Binding PerFileGB}" Minimum="0.1" Maximum="100000" Increment="50" FormatString="0.#" Width="150" />
               <TextBlock Text="GB in total" VerticalAlignment="Center" Classes="hint" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock Text="at most" VerticalAlignment="Center" Classes="hint" Width="110" />
-              <NumericUpDown Value="{Binding CapFiles}" Minimum="10" Maximum="32000" Increment="1000" FormatString="0" Width="150" />
-              <TextBlock Text="files per set" VerticalAlignment="Center" Classes="hint" />
             </StackPanel>
           </StackPanel>
           <TextBlock Grid.Row="4" Grid.Column="1" Classes="hint" Margin="0,4,0,0"
