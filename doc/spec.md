@@ -14,9 +14,10 @@ verify or repair on demand.
 | Catalog in `<root>/.paride/` (SQLite + event log) | Scheduled background verification |
 | Tree with health, made and last-checked dates | Headless agent / service on Debian |
 | Create parity per node, or *auto* for everything without parity | Notifications, reports, shell integration |
-| Strategies: auto, per folder, per subfolder, per file (all capped) | Bitrot-versus-edit automatic repair |
+| Strategies: auto (merge target, large-file and folder limits), per folder, per subfolder, per file | Bitrot-versus-edit automatic repair |
 | Verify and repair a node on demand | Job history across sessions |
 | Concurrency by physical disk / server | Incremental re-index (cache parsed par2 files) |
+| Settings per root, folder rules, strategy diagrams | Dark mode (follow the system theme; health colours and diagram tuned for a dark background) |
 
 ## The `.paride` folder
 
