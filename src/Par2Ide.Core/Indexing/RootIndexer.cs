@@ -198,7 +198,7 @@ public static class RootIndexer
     }
 
     /// <summary>Joins base and name; null when the name escapes the root or is absolute.</summary>
-    internal static string? Resolve(string basePath, string name)
+    public static string? Resolve(string basePath, string name)
     {
         if (name.Length == 0 || name.StartsWith('/') || (name.Length > 1 && name[1] == ':')) return null;
         var parts = new List<string>(basePath.Length == 0 ? [] : basePath.Split('/'));
@@ -253,13 +253,13 @@ public static class RootIndexer
     private static string Rel(string root, string full) =>
         Path.GetRelativePath(root, full).Replace('\\', '/');
 
-    internal static string DirName(string rel)
+    public static string DirName(string rel)
     {
         int i = rel.LastIndexOf('/');
         return i < 0 ? "" : rel[..i];
     }
 
-    internal static string FileName(string rel)
+    public static string FileName(string rel)
     {
         int i = rel.LastIndexOf('/');
         return i < 0 ? rel : rel[(i + 1)..];

@@ -1,0 +1,128 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Par2Ide.App.ViewModels"
+        xmlns:c="using:Par2Ide.App.Controls"
+        xmlns:core="using:Par2Ide.Core.Indexing"
+        x:Class="Par2Ide.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="Par2 IDE" Width="1200" Height="780" MinWidth="760" MinHeight="480"
+        Background="#F4F5F7">
+
+  <DockPanel>
+    <!-- Header -->
+    <Border DockPanel.Dock="Top" Background="White" BorderBrush="#E1E4E8" BorderThickness="0,0,0,1" Padding="14,8">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+        <TextBlock Grid.Column="0" Text="Par2 IDE" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" Margin="0,0,16,0" />
+        <Button Grid.Column="1" Content="Open root…" Command="{Binding OpenRootCommand}" IsEnabled="{Binding !IsBusy}" />
+        <TextBlock Grid.Column="2" Text="{Binding RootTitle}" VerticalAlignment="Center" Margin="12,0"
+                   TextTrimming="CharacterEllipsis" Foreground="#3D4450" />
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
+          <Button Content="Re-index" Command="{Binding ReindexCommand}" IsEnabled="{Binding CanAct}" />
+          <Button Content="Verify all" Command="{Binding VerifyAllCommand}" IsEnabled="{Binding CanAct}" />
+          <Button Classes="primary" Content="Protect all unprotected" Command="{Binding ProtectAllCommand}" IsEnabled="{Binding CanAct}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Status bar -->
+    <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Padding="14,6">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+        <ProgressBar Grid.Column="0" Width="160" Minimum="0" Maximum="100" Value="{Binding Progress}"
+                     IsIndeterminate="{Binding !ProgressKnown}" IsVisible="{Binding IsBusy}" Margin="0,0,12,0" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Status}" TextTrimming="CharacterEllipsis" FontSize="12.5" />
+          <TextBlock Text="{Binding CatalogInfo}" FontSize="12" Foreground="#9B1C1C" IsVisible="{Binding CatalogInfo, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <Button Grid.Column="2" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}" Margin="12,0" />
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasRoot}" VerticalAlignment="Center">
+          <TextBlock Text="Stored on" Classes="label" VerticalAlignment="Center" />
+          <ComboBox ItemsSource="{Binding MediaChoices}" SelectedItem="{Binding Media}" MinWidth="110" IsEnabled="{Binding !IsBusy}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid ColumnDefinitions="*,Auto,340">
+      <!-- Tree -->
+      <DockPanel Grid.Column="0" Background="White">
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,110,110" Margin="16,8,16,6">
+          <TextBlock Grid.Column="0" Text="Name" Classes="label" />
+          <TextBlock Grid.Column="1" Text="Made" Classes="label" HorizontalAlignment="Right" />
+          <TextBlock Grid.Column="2" Text="Checked" Classes="label" HorizontalAlignment="Right" />
+        </Grid>
+        <Border DockPanel.Dock="Bottom" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Padding="16,8">
+          <WrapPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,0">
+              <c:HealthIcon Health="{x:Static core:Health.Intact}" Width="14" Height="14" />
+              <TextBlock Text="Intact" Classes="label" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,0">
+              <c:HealthIcon Health="{x:Static core:Health.Dirty}" Width="14" Height="14" />
+              <TextBlock Text="Dirty: changed, never verified, or verify overdue" Classes="label" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,18,0">
+              <c:HealthIcon Health="{x:Static core:Health.Damaged}" Width="14" Height="14" />
+              <TextBlock Text="Damaged or gone" Classes="label" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <c:HealthIcon Health="{x:Static core:Health.MissingParity}" Width="14" Height="14" />
+              <TextBlock Text="Missing parity" Classes="label" VerticalAlignment="Center" />
+            </StackPanel>
+          </WrapPanel>
+        </Border>
+
+        <TreeView ItemsSource="{Binding Nodes}" SelectedItem="{Binding Selected}" Padding="4,0">
+          <TreeView.Styles>
+            <Style Selector="TreeViewItem" x:DataType="vm:NodeViewModel">
+              <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+            </Style>
+          </TreeView.Styles>
+          <TreeView.ItemTemplate>
+            <TreeDataTemplate x:DataType="vm:NodeViewModel" ItemsSource="{Binding Children}">
+              <Grid ColumnDefinitions="Auto,*,110,110" Margin="0,1">
+                <c:HealthIcon Grid.Column="0" Health="{Binding Health}" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="{Binding Weight}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Text="{Binding Made}" FontSize="12.5" Foreground="#5F6773"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Text="{Binding Checked}" FontSize="12.5" Foreground="#5F6773"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
+              </Grid>
+            </TreeDataTemplate>
+          </TreeView.ItemTemplate>
+        </TreeView>
+      </DockPanel>
+
+      <GridSplitter Grid.Column="1" Width="1" Background="#E1E4E8" ResizeDirection="Columns" />
+
+      <!-- Detail pane -->
+      <ScrollViewer Grid.Column="2" Background="#FBFBFC">
+        <StackPanel Margin="20" Spacing="4" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Text="{Binding Selected.KindLabel}" Classes="label" />
+          <TextBlock Text="{Binding Selected.FullPath}" Classes="mono" FontSize="14" TextWrapping="Wrap" Margin="0,0,0,6" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:HealthIcon Health="{Binding Selected.Health}" Width="20" Height="20" />
+            <TextBlock Text="{Binding Selected.HealthLabel}" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Text="{Binding Selected.Summary}" TextWrapping="Wrap" Foreground="#3D4450" Margin="0,8,0,14" />
+
+          <TextBlock Text="Coverage" Classes="label" />
+          <TextBlock Text="{Binding Selected.Coverage}" TextWrapping="Wrap" Margin="0,0,0,10" />
+          <TextBlock Text="Size" Classes="label" />
+          <TextBlock Text="{Binding Selected.Size}" Margin="0,0,0,10" />
+          <TextBlock Text="Parity set" Classes="label" />
+          <TextBlock Text="{Binding Selected.SetText}" TextWrapping="Wrap" Margin="0,0,0,10" />
+          <TextBlock Text="Made" Classes="label" />
+          <TextBlock Text="{Binding Selected.MadeExact}" Margin="0,0,0,10" />
+          <TextBlock Text="Last checked" Classes="label" />
+          <TextBlock Text="{Binding Selected.CheckedExact}" TextWrapping="Wrap" Margin="0,0,0,16" />
+
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="primary" Content="{Binding Selected.ActionLabel}" Command="{Binding RunActionCommand}"
+                    IsVisible="{Binding Selected.HasAction}" IsEnabled="{Binding CanAct}" />
+            <Button Content="Show in file manager" Click="ShowInFileManager" />
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</Window>

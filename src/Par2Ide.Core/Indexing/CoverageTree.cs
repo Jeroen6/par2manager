@@ -123,6 +123,7 @@ public static class CoverageTree
         Health best = Health.Damaged;
         DirtyReason bestReason = DirtyReason.None;
         DateTime? bestVerified = null;
+        bool first = true;
         foreach (var set in sets)
         {
             var member = set.Members.First(m => m.ResolvedRelPath == f.RelPath);
@@ -137,12 +138,14 @@ public static class CoverageTree
             else if (ctx.NowUtc - v.FinishedUtc > ctx.VerifyInterval) { h = Health.Dirty; reason = DirtyReason.VerifyOverdue; }
             else h = Health.Intact;
 
-            if (h < best || (h == best && v?.FinishedUtc > bestVerified))
+            // Start from "damaged, never verified": the first set always counts, then better health, then a newer verify.
+            if (first || h < best || (h == best && v is not null && (bestVerified is null || v.FinishedUtc > bestVerified)))
             {
                 best = h;
                 bestReason = reason;
                 bestVerified = v?.FinishedUtc;
             }
+            first = false;
         }
         return new FileNode(f.RelPath, f.Size, best, bestReason, false, sets, bestVerified);
     }

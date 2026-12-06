@@ -1,0 +1,273 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Par2Ide.Catalog.Sqlite;
+using Par2Ide.Core.Catalog;
+using Par2Ide.Core.Engine;
+using Par2Ide.Core.Indexing;
+using Par2Ide.Core.Operations;
+using Par2Ide.Core.Planning;
+
+namespace Par2Ide.App.ViewModels;
+
+/// <summary>
+/// The main window: one open root, its tree, the selected node's details, and the running job.
+/// Long work runs off the UI thread; one job at a time (one queue per disk, and a window shows one root).
+/// </summary>
+public sealed partial class MainViewModel : ObservableObject
+{
+    private ParideFolder? _paride;
+    private RootIndex? _index;
+    private CancellationTokenSource? _cts;
+
+    [ObservableProperty] private string? _rootPath;
+    [ObservableProperty] private string _rootTitle = "No root open";
+    [ObservableProperty] private NodeViewModel? _selected;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanAct))] private bool _isBusy;
+    [ObservableProperty] private string _status = "Open a folder or drive to see its parity.";
+    [ObservableProperty] private double _progress;
+    [ObservableProperty] private bool _progressKnown;
+    [ObservableProperty] private string _catalogInfo = "";
+    [ObservableProperty] private StorageMedia _media;
+
+    public ObservableCollection<NodeViewModel> Nodes { get; } = [];
+    public IReadOnlyList<StorageMedia> MediaChoices { get; } = Enum.GetValues<StorageMedia>();
+
+    public bool HasRoot => _paride is not null;
+    public bool CanAct => HasRoot && !IsBusy;
+
+    /// <summary>Set by the window: shows the plan and returns the confirmed plan, or null.</summary>
+    public Func<CreatePlan, CreatePlanner, Task<CreatePlan?>>? ConfirmPlan { get; set; }
+
+    /// <summary>Set by the window: asks a yes/no question.</summary>
+    public Func<string, string, Task<bool>>? Confirm { get; set; }
+
+    /// <summary>Set by the window: lets the user pick a folder.</summary>
+    public Func<Task<string?>>? PickFolder { get; set; }
+
+    private Par2Engine? Engine() => Par2Engine.Locate(Settings.Load().EnginePath);
+
+    [RelayCommand]
+    private async Task OpenRoot()
+    {
+        if (PickFolder is null || await PickFolder() is not { } path) return;
+        await OpenRootAsync(path);
+    }
+
+    public async Task OpenRootAsync(string path)
+    {
+        if (IsBusy) return;
+        Close();
+        await Run($"Opening {path}", async ct =>
+        {
+            var paride = await Task.Run(() => ParideFolder.Open(path, new SqliteCatalogStoreFactory()), ct);
+            _paride = paride;
+            RootPath = paride.RootPath;
+            Media = paride.Config.Media;
+            CatalogInfo = paride.OpenState switch
+            {
+                CatalogOpenState.RestoredFromBackup => "Catalog was damaged and has been restored from its backup.",
+                CatalogOpenState.RebuiltFromLog => "Catalog was rebuilt; verify history replayed from events.jsonl.",
+                _ => paride.IsFallbackLocation ? $"Root is read-only; catalog kept in {paride.Directory}." : "",
+            };
+            (Settings.Load() with { LastRoot = paride.RootPath }).Save();
+            OnPropertyChanged(nameof(HasRoot));
+            OnPropertyChanged(nameof(CanAct));
+            await ReindexCore(ct);
+        });
+    }
+
+    [RelayCommand]
+    private Task Reindex() => _paride is null ? Task.CompletedTask : Run("Indexing", ReindexCore);
+
+    private async Task ReindexCore(CancellationToken ct)
+    {
+        if (_paride is null) return;
+        Status = $"Indexing {_paride.RootPath}";
+        _index = await Task.Run(_paride.Index, ct);
+        RebuildTree();
+        Status = $"Indexed {_index.Files.Count:N0} files and {_index.Sets.Count:N0} sets in {_index.Duration.TotalSeconds:0.0} s";
+    }
+
+    private void RebuildTree()
+    {
+        if (_paride is null || _index is null) return;
+        var keepPath = Selected?.RelPath;
+        var expanded = new HashSet<string>(Flatten(Nodes).Where(n => n.IsExpanded).Select(n => n.RelPath));
+        var ctx = _paride.HealthContext();
+        var tree = CoverageTree.Build(_index, ctx);
+        var root = NodeViewModel.FromTree(tree, _index, ctx, RootName(_paride.RootPath));
+        foreach (var n in Flatten([root]).Where(n => expanded.Contains(n.RelPath))) n.IsExpanded = true;
+        Nodes.Clear();
+        Nodes.Add(root);
+        RootTitle = RootDisplayName(_paride.RootPath);
+        Selected = Flatten(Nodes).FirstOrDefault(n => n.RelPath == keepPath) ?? root;
+    }
+
+    private static IEnumerable<NodeViewModel> Flatten(IEnumerable<NodeViewModel> nodes) =>
+        nodes.SelectMany(n => new[] { n }.Concat(Flatten(n.Children)));
+
+    private static string RootName(string path)
+    {
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        return string.IsNullOrEmpty(name) ? path : name;
+    }
+
+    private static string RootDisplayName(string path)
+    {
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(path));
+        return string.IsNullOrEmpty(name) ? path : $"{name}  ({path})";
+    }
+
+    partial void OnMediaChanged(StorageMedia value)
+    {
+        if (_paride is not null && _paride.Config.Media != value)
+            _paride.UpdateConfig(_paride.Config with { Media = value });
+    }
+
+    [RelayCommand]
+    private Task RunAction() => Selected?.Action switch
+    {
+        NodeAction.Verify => Verify(Selected.RelPath),
+        NodeAction.Repair => Repair(Selected.RelPath),
+        NodeAction.CreateParity => CreateParity(Selected.RelPath),
+        _ => Task.CompletedTask,
+    };
+
+    [RelayCommand]
+    private Task VerifyAll() => Verify("");
+
+    [RelayCommand]
+    private Task ProtectAll() => CreateParity("");
+
+    [RelayCommand]
+    private void Cancel() => _cts?.Cancel();
+
+    private Task Verify(string relPath) => WithEngine("Verifying", async (engine, ct) =>
+    {
+        var sets = VerifyService.SetsUnder(_index!, relPath);
+        var service = new VerifyService(_paride!, engine);
+        int damaged = 0;
+        for (int i = 0; i < sets.Count; i++)
+        {
+            var label = $"Verifying {i + 1} of {sets.Count}: {sets[i].Par2Files[0]}";
+            Status = label;
+            var run = await service.VerifySetAsync(sets[i], ProgressFor(label), ct);
+            if (run.Record.Outcome != VerifyOutcome.Ok) damaged++;
+            RebuildTree();
+        }
+        Status = damaged == 0 ? $"Verified {sets.Count} set(s): no damage." : $"Verified {sets.Count} set(s): {damaged} damaged.";
+    });
+
+    private Task Repair(string relPath) => WithEngine("Repairing", async (engine, ct) =>
+    {
+        var latest = _paride!.Store.LatestVerifies();
+        var sets = VerifyService.SetsUnder(_index!, relPath)
+            .Where(s => s.Members.Any(m => m.Status == MemberStatus.Missing)
+                        || (latest.TryGetValue(s.RecoverySetId, out var v) && v.Outcome == VerifyOutcome.Damaged))
+            .ToList();
+        if (sets.Count == 0) { Status = "Nothing known to be damaged here; verify first."; return; }
+        if (Confirm is not null && !await Confirm("Repair",
+                $"Repair {sets.Count} set(s)? Damaged originals are kept next to the repaired files as <name>.damaged."))
+            return;
+
+        var service = new RepairService(_paride, engine);
+        int ok = 0;
+        foreach (var set in sets)
+        {
+            var label = $"Repairing {set.Par2Files[0]}";
+            Status = label;
+            if ((await service.RepairSetAsync(set, ProgressFor(label), ct)).Success) ok++;
+        }
+        await ReindexCore(ct);
+        Status = ok == sets.Count ? $"Repaired {ok} set(s)." : $"Repaired {ok} of {sets.Count} set(s); see the log for the rest.";
+    });
+
+    private Task CreateParity(string relPath) => WithEngine("Planning", async (engine, ct) =>
+    {
+        var planner = new CreatePlanner(_paride!.Config, rel => File.Exists(Path.Combine(_paride.RootPath, rel)));
+        var plan = planner.Plan(_index!, relPath);
+        if (plan.Sets.Count == 0) { Status = "Every file here already has parity."; return; }
+        if (ConfirmPlan is not null)
+        {
+            IsBusy = false; // the dialog is interactive
+            plan = await ConfirmPlan(plan, planner);
+            IsBusy = true;
+            if (plan is null) { Status = "Create cancelled."; return; }
+        }
+
+        var service = new CreateService(_paride, engine);
+        if (service.SpaceLeftAfter(plan) < 0) { Status = "Not enough free space for this plan."; return; }
+        int failed = 0;
+        for (int i = 0; i < plan.Sets.Count; i++)
+        {
+            var label = $"Creating {i + 1} of {plan.Sets.Count}: {plan.Sets[i].Par2Path}";
+            Status = label;
+            if (!(await service.CreateSetAsync(plan.Sets[i], plan.RedundancyPercent, ProgressFor(label), ct)).Success) failed++;
+        }
+        await ReindexCore(ct);
+        Status = failed == 0 ? $"Created {plan.Sets.Count} set(s). Verify them to mark them intact." : $"{failed} of {plan.Sets.Count} set(s) failed.";
+    });
+
+    private Task WithEngine(string what, Func<Par2Engine, CancellationToken, Task> work)
+    {
+        if (_paride is null || _index is null) return Task.CompletedTask;
+        var engine = Engine();
+        if (engine is null)
+        {
+            Status = "The par2 engine was not found. Build it with tools/build-par2, or set its path in settings.json.";
+            return Task.CompletedTask;
+        }
+        return Run(what, ct => work(engine, ct));
+    }
+
+    private IProgress<Par2Progress> ProgressFor(string label) => new Progress<Par2Progress>(p =>
+    {
+        ProgressKnown = true;
+        Progress = p.Percent;
+        Status = $"{label} · {p.Phase} {p.Percent:0}%";
+    });
+
+    private async Task Run(string what, Func<CancellationToken, Task> work)
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        ProgressKnown = false;
+        Progress = 0;
+        _cts = new CancellationTokenSource();
+        try
+        {
+            await work(_cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // The engine process is killed; the set being worked on gets no record.
+            Status = $"{what} cancelled.";
+        }
+        catch (Exception e)
+        {
+            _paride?.MarkUnhealthy();
+            Status = $"{what} failed: {e.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+            ProgressKnown = false;
+            _cts.Dispose();
+            _cts = null;
+        }
+    }
+
+    /// <summary>Closes the root; a healthy catalog is backed up.</summary>
+    public void Close()
+    {
+        _cts?.Cancel();
+        _paride?.Dispose();
+        _paride = null;
+        _index = null;
+        Nodes.Clear();
+        Selected = null;
+        OnPropertyChanged(nameof(HasRoot));
+        OnPropertyChanged(nameof(CanAct));
+    }
+}

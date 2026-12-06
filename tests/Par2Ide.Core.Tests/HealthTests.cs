@@ -69,6 +69,8 @@ public sealed class HealthTests
         var damaged = new VerifyRecord(Id("photos/photos.par2"), Now, Now, VerifyOutcome.Damaged, 2, 10, ["photos/b.jpg"]);
         var t = Tree(damaged, Ok("photos/a.jpg.par2", Now));
         Assert.AreEqual(Health.Damaged, File(t, "photos/b.jpg").Health);
+        Assert.AreEqual(Now, File(t, "photos/b.jpg").LastVerifiedUtc, "a damaged file still has a verify date");
+        Assert.AreEqual(0, t.Folders["photos"].NeverVerifiedCount);
         Assert.AreEqual(Health.Intact, File(t, "photos/c.jpg").Health); // same run checked c.jpg and found it sound
         Assert.AreEqual(Health.Intact, File(t, "photos/a.jpg").Health); // its own per-file set verified OK
         Assert.AreEqual(Health.Damaged, t.Folders["photos"].Health);

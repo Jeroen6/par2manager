@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Par2Ide</AssemblyName>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Par2Ide.Core\Par2Ide.Core.csproj" />
+    <ProjectReference Include="..\Par2Ide.Catalog.Sqlite\Par2Ide.Catalog.Sqlite.csproj" />
+  </ItemGroup>
+
+  <!-- Ship the engine next to the app: builds it from external/ when needed, copies tools/par2/<platform>/. -->
+  <Import Project="..\..\tools\par2.targets" />
+  <ItemGroup>
+    <None Include="..\..\tools\par2\$(NETCoreSdkRuntimeIdentifier)\par2*" Exclude="..\..\tools\par2\**\*.pdb"
+          Link="par2\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="..\..\tools\par2\$(NETCoreSdkRuntimeIdentifier)\COPYING" Link="par2\COPYING"
+          CopyToOutputDirectory="PreserveNewest" Visible="false" Condition="Exists('..\..\tools\par2\$(NETCoreSdkRuntimeIdentifier)\COPYING')" />
+  </ItemGroup>
+
+</Project>

@@ -68,6 +68,8 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
 
     public DateTime Today { get; init; } = DateTime.Now.Date;
 
+    public RootConfig Config => config;
+
     private readonly Func<string, bool> _exists = fileExists ?? (_ => false);
 
     /// <param name="scope">Folder or file to plan for ("" = whole root).</param>

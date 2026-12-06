@@ -1,0 +1,52 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Par2Ide.App.ViewModels"
+        x:Class="Par2Ide.App.Views.PlanWindow"
+        x:DataType="vm:PlanViewModel"
+        Title="Create parity" Width="980" Height="620" MinWidth="640" MinHeight="360"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="20">
+    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,12">
+      <TextBlock Text="Create parity for files without it" FontSize="18" FontWeight="SemiBold" />
+      <TextBlock Text="{Binding SettingsText}" TextWrapping="Wrap" Foreground="#4A525E" FontSize="12.5" />
+      <TextBlock Text="Existing sets are left as they are. Nothing is written until you press Create." Foreground="#4A525E" FontSize="12.5" />
+    </StackPanel>
+
+    <Border DockPanel.Dock="Bottom" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <TextBlock Grid.Column="0" Text="{Binding Totals}" VerticalAlignment="Center" FontWeight="SemiBold" />
+        <Button Grid.Column="1" Content="Cancel" Click="CancelClick" Margin="0,0,8,0" />
+        <Button Grid.Column="2" Classes="primary" Content="{Binding CreateLabel}" Click="CreateClick" />
+      </Grid>
+    </Border>
+
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,90,70,90,90,150" Margin="8,0,8,4">
+      <TextBlock Grid.Column="0" Text="Set" Classes="label" />
+      <TextBlock Grid.Column="1" Text="Strategy" Classes="label" />
+      <TextBlock Grid.Column="2" Text="Files" Classes="label" HorizontalAlignment="Right" />
+      <TextBlock Grid.Column="3" Text="Data" Classes="label" HorizontalAlignment="Right" />
+      <TextBlock Grid.Column="4" Text="Parity" Classes="label" HorizontalAlignment="Right" />
+    </Grid>
+    <ScrollViewer>
+      <ItemsControl ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:PlanRowViewModel">
+            <Border BorderBrush="#ECEEF1" BorderThickness="0,0,0,1" Padding="8,6">
+              <Grid ColumnDefinitions="*,90,70,90,90,150">
+                <TextBlock Grid.Column="0" Text="{Binding Par2Path}" Classes="mono" FontSize="12.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Strategy}" />
+                  <TextBlock Text="changed" FontSize="11" Foreground="#7A4A00" IsVisible="{Binding Changed}" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding Files}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Text="{Binding Data}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="4" Text="{Binding Parity}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                <Button Grid.Column="5" Content="{Binding Other}" Command="{Binding FlipCommand}" HorizontalAlignment="Right" FontSize="12" Padding="8,3" />
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</Window>
