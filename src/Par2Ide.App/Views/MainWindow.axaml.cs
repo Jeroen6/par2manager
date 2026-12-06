@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
             if (DataContext is not MainViewModel vm) return;
             vm.PickFolder = PickFolder;
             vm.Confirm = (title, text) => Dialogs.ConfirmAsync(this, title, text);
+            vm.ShowRepair = repair => new RepairWindow { DataContext = repair }.ShowDialog<RepairChoice?>(this);
             vm.ConfirmPlan = (plan, planner) =>
                 new PlanWindow { DataContext = new PlanViewModel(plan, planner, vm.Media.ToString()) }.ShowDialog<Core.Planning.CreatePlan?>(this);
         };

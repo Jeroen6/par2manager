@@ -18,7 +18,10 @@ public sealed record RepairOutcome(SetRunResult Run, IReadOnlyList<string> Repai
 /// </summary>
 public sealed class RepairService(ParideFolder paride, Par2Engine engine)
 {
-    public async Task<RepairOutcome> RepairSetAsync(ParSet set, IProgress<Par2Progress>? progress = null, CancellationToken ct = default)
+    /// <param name="keepOriginals">Keep each damaged original as "&lt;name&gt;.damaged" (default). When false, the
+    /// engine's backup is deleted, but only after the repair completed and verified.</param>
+    public async Task<RepairOutcome> RepairSetAsync(ParSet set, IProgress<Par2Progress>? progress = null, CancellationToken ct = default,
+        bool keepOriginals = true)
     {
         string baseAbs = Abs(set.BasePath);
         var targets = set.Members
@@ -40,7 +43,12 @@ public sealed class RepairService(ParideFolder paride, Par2Engine engine)
         {
             var abs = Abs(t);
             var newBackup = Backups(abs).FirstOrDefault(b => !before[t].Contains(b));
-            if (newBackup is not null)
+            if (newBackup is not null && !keepOriginals && result.RepairComplete)
+            {
+                if (File.Exists(abs)) File.SetLastWriteTimeUtc(abs, File.GetLastWriteTimeUtc(newBackup));
+                File.Delete(newBackup);
+            }
+            else if (newBackup is not null)
             {
                 var originalTime = File.GetLastWriteTimeUtc(newBackup);
                 var damaged = FreeName(abs + ".damaged");

@@ -80,15 +80,23 @@ Opened from *Protect all unprotected* or *Create parity…* on a node.
 
 ## Repair
 
-Opened from a damaged node.
+Opened from *Repair…* on a damaged node (context menu or detail pane). It covers every set below the node with a
+damaged last verify or a missing file.
 
-- Verdict: *Repairable* (blocks needed vs. recovery blocks available) or *Not repairable, N blocks short*.
-- Block map of the file, damaged blocks marked.
-- Why it is bitrot and not an edit: size, modification time and hash, when protected and now.
-- What repair does: rebuild into a temporary copy, verify it, swap it in with one rename, keep the damaged original
-  as `<name>.damaged`.
-- Options: keep the damaged original; re-verify neighbouring files on the same disk.
-- Actions: *Cancel*, *Mark as expected change*, *Repair now*.
+- **Opens with the last recorded verify and checks again at once** (cancellable, *Check again* to repeat), so the
+  verdict and block counts are current, not those of a verify months ago.
+- **Per set:** par2 file, *Repairable* (blocks damaged vs. recovery blocks available) or *Not repairable, N blocks
+  short* (with "copy from a backup instead"), when it was checked.
+- **Per file:** why it is damaged — *looks like bitrot* (same size and date as when protected), *possibly edited*
+  (size changed, or modified after the set was made), or *gone from disk* — and a bar of intact vs. damaged blocks.
+  par2 reports blocks per file but not their positions, so it is a bar, not a map.
+- **What repair does:** rebuild, check the result, give the repaired file its original date; sets that cannot be
+  repaired are left untouched.
+- **Option:** *Keep damaged originals* as `<name>.damaged` (on by default). When a file looks edited, a warning says
+  repair will put back the protected version, and that with the option off the edited version is gone for good.
+- **Actions:** *Cancel*, *Repair N sets* (only the repairable ones).
+- **Later:** *Mark as expected change* (re-create parity for an edited file instead of repairing it); re-verify
+  other sets on the same disk after bitrot was found.
 
 ## Rejected
 

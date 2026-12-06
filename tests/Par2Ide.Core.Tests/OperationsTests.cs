@@ -109,6 +109,91 @@ public sealed class OperationsTests
     }
 
     [TestMethod]
+    public async Task Assessment_of_bitrot_from_record_and_from_a_check()
+    {
+        using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());
+        Rot("photos/b.jpg");
+        var index = paride.Index();
+        var set = index.Sets[0];
+        Assert.AreEqual(RepairVerdict.Unknown, RepairAssessor.FromRecord(set, null, _root).Verdict, "nothing known before a verify");
+
+        var run = await new VerifyService(paride, _engine!).VerifySetAsync(set);
+        var latest = paride.Store.LatestVerifies();
+        CollectionAssert.AreEqual(new[] { set }, RepairAssessor.DamagedSetsUnder(index, "photos", latest).ToArray());
+
+        var stored = RepairAssessor.FromRecord(set, latest[set.RecoverySetId], _root);
+        Assert.AreEqual(RepairVerdict.Repairable, stored.Verdict);
+        Assert.AreEqual(1, stored.DamagedBlocks);
+        Assert.AreEqual(12, stored.RecoveryBlocks);
+        var file = stored.Files.Single();
+        Assert.AreEqual("photos/b.jpg", file.RelPath);
+        Assert.AreEqual(DamageCause.Bitrot, file.Cause, "same size, older than the set");
+        Assert.IsNull(file.BlocksFound); // a stored verify has no per-file block counts
+
+        var fresh = RepairAssessor.FromRun(run, _root);
+        Assert.IsTrue(fresh.Fresh);
+        Assert.AreEqual(RepairVerdict.Repairable, fresh.Verdict);
+        Assert.AreEqual(7, fresh.Files.Single().BlocksFound);
+        Assert.AreEqual(8, fresh.Files.Single().BlocksTotal);
+    }
+
+    [TestMethod]
+    public async Task Assessment_tells_an_edit_and_a_missing_file_apart_from_bitrot()
+    {
+        using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());
+        File.AppendAllText(P("photos/c.jpg"), "edited"); // newer and larger
+        File.Delete(P("photos/a.jpg"));
+        var index = paride.Index();
+        var set = index.Sets[0];
+
+        var before = RepairAssessor.FromRecord(set, null, _root);
+        Assert.AreEqual(RepairVerdict.Unknown, before.Verdict);
+        Assert.AreEqual(DamageCause.Gone, before.Files.Single().Cause, "only the missing file is known before a check");
+
+        var fresh = RepairAssessor.FromRun(await new VerifyService(paride, _engine!).VerifySetAsync(set), _root);
+        Assert.AreEqual(RepairVerdict.Repairable, fresh.Verdict);
+        var gone = fresh.Files.Single(f => f.RelPath == "photos/a.jpg");
+        Assert.AreEqual(DamageCause.Gone, gone.Cause);
+        Assert.AreEqual(0, gone.BlocksFound);
+        Assert.AreEqual(8, gone.BlocksTotal);
+        var edited = fresh.Files.Single(f => f.RelPath == "photos/c.jpg");
+        Assert.AreEqual(DamageCause.PossibleEdit, edited.Cause);
+        Assert.AreEqual(30_000, edited.ProtectedSize);
+        Assert.AreEqual(30_006, edited.CurrentSize);
+    }
+
+    [TestMethod]
+    public async Task Assessment_reports_how_many_blocks_are_short()
+    {
+        using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());
+        foreach (var n in new[] { "b.jpg", "c.jpg" }) // 16 of 24 blocks gone, 12 recovery blocks
+        {
+            var t = File.GetLastWriteTimeUtc(P($"photos/{n}"));
+            File.WriteAllBytes(P($"photos/{n}"), new byte[30_000]);
+            File.SetLastWriteTimeUtc(P($"photos/{n}"), t);
+        }
+        var set = paride.Index().Sets[0];
+        var fresh = RepairAssessor.FromRun(await new VerifyService(paride, _engine!).VerifySetAsync(set), _root);
+        Assert.AreEqual(RepairVerdict.NotRepairable, fresh.Verdict);
+        Assert.AreEqual(4, fresh.BlocksShort);
+        Assert.AreEqual(4, RepairAssessor.FromRecord(set, paride.Store.LatestVerifies()[set.RecoverySetId], _root).BlocksShort);
+    }
+
+    [TestMethod]
+    public async Task Repair_can_discard_the_damaged_original()
+    {
+        using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());
+        Rot("photos/b.jpg");
+        var set = paride.Index().Sets[0];
+        var originalTime = File.GetLastWriteTimeUtc(P("photos/b.jpg"));
+        var repair = await new RepairService(paride, _engine!).RepairSetAsync(set, keepOriginals: false);
+        Assert.IsTrue(repair.Success, repair.Run.Engine.Output);
+        Assert.AreEqual(0, repair.KeptOriginals.Count);
+        Assert.IsFalse(Directory.EnumerateFiles(P("photos")).Any(f => f.EndsWith(".damaged") || f.EndsWith(".1")));
+        Assert.AreEqual(originalTime, File.GetLastWriteTimeUtc(P("photos/b.jpg")));
+    }
+
+    [TestMethod]
     public async Task Missing_file_is_restored_and_counts_as_intact()
     {
         using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());

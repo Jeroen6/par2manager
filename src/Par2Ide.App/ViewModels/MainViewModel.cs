@@ -53,6 +53,9 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Set by the window: asks a yes/no question.</summary>
     public Func<string, string, Task<bool>>? Confirm { get; set; }
 
+    /// <summary>Shows the repair dialog; null when cancelled.</summary>
+    public Func<RepairViewModel, Task<RepairChoice?>>? ShowRepair { get; set; }
+
     /// <summary>Set by the window: lets the user pick a folder.</summary>
     public Func<Task<string?>>? PickFolder { get; set; }
 
@@ -225,15 +228,15 @@ public sealed partial class MainViewModel : ObservableObject
 
     private Task Repair(string relPath) => WithEngine("Repairing", async (engine, ct) =>
     {
-        var latest = _paride!.Store.LatestVerifies();
-        var sets = VerifyService.SetsUnder(_index!, relPath)
-            .Where(s => s.Members.Any(m => m.Status == MemberStatus.Missing)
-                        || (latest.TryGetValue(s.RecoverySetId, out var v) && v.Outcome == VerifyOutcome.Damaged))
-            .ToList();
+        var sets = RepairAssessor.DamagedSetsUnder(_index!, relPath, _paride!.Store.LatestVerifies());
         if (sets.Count == 0) { Status = "Nothing known to be damaged here; verify first."; return; }
-        if (Confirm is not null && !await Confirm("Repair",
-                $"Repair {sets.Count} set(s)? Damaged originals are kept next to the repaired files as <name>.damaged."))
-            return;
+        if (ShowRepair is null) return;
+        Status = "Repair: checking the damaged sets…";
+        var dialog = new RepairViewModel(_paride, engine, sets);
+        var choice = await ShowRepair(dialog);
+        if (dialog.Checked) RebuildTree();
+        if (choice is null || choice.Sets.Count == 0) { Status = "Repair cancelled."; return; }
+        sets = choice.Sets;
 
         var service = new RepairService(_paride, engine);
         int ok = 0;
@@ -241,7 +244,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var label = $"Repairing {set.Par2Files[0]}";
             Status = label;
-            if ((await service.RepairSetAsync(set, ProgressFor(label), ct)).Success) ok++;
+            if ((await service.RepairSetAsync(set, ProgressFor(label), ct, choice.KeepOriginals)).Success) ok++;
         }
         await ReindexCore(ct);
         Status = ok == sets.Count ? $"Repaired {ok} set(s)." : $"Repaired {ok} of {sets.Count} set(s); see the log for the rest.";
