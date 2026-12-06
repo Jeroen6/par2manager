@@ -264,7 +264,11 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         var service = new CreateService(_paride, engine);
-        if (service.SpaceLeftAfter(plan) < 0) { Status = "Not enough free space for this plan."; return; }
+        if (service.SpaceLeftAfter(plan) is < 0 and var left)
+        {
+            Status = $"Not enough free space for this plan: {NodeViewModel.Bytes(-left)} short.";
+            return;
+        }
         int failed = 0;
         for (int i = 0; i < plan.Sets.Count; i++)
         {

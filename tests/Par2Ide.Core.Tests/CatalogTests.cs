@@ -187,3 +187,22 @@ public sealed class MediaDetectorTests
     [TestMethod]
     public void Unc_paths_are_network() => Assert.AreEqual(StorageMedia.Network, MediaDetector.Detect(@"\\nas\media"));
 }
+
+[TestClass]
+public sealed class VolumeSpaceTests
+{
+    [TestMethod]
+    public void Free_space_is_reported_for_a_folder_that_is_not_a_drive_root()
+    {
+        var dir = Directory.CreateTempSubdirectory("paride-space-").FullName;
+        try { Assert.IsTrue(Par2Ide.Core.Catalog.VolumeSpace.Available(dir) > 0); }
+        finally { Directory.Delete(dir); }
+    }
+
+    [TestMethod]
+    public void Unreachable_share_gives_unknown_instead_of_throwing()
+    {
+        if (!OperatingSystem.IsWindows()) Assert.Inconclusive("UNC paths are Windows-only.");
+        Assert.IsNull(Par2Ide.Core.Catalog.VolumeSpace.Available(@"\\par2ide-no-such-host.invalid\share"));
+    }
+}

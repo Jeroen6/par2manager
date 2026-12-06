@@ -16,12 +16,11 @@ public sealed record CreatedSet(PlannedSet Planned, Par2RunResult Engine, Par2Id
 /// </summary>
 public sealed class CreateService(ParideFolder paride, Par2Engine engine)
 {
-    /// <summary>Free space on the root's volume minus the parity the plan writes; negative = does not fit.</summary>
-    public long SpaceLeftAfter(CreatePlan plan)
-    {
-        var drive = new DriveInfo(Path.GetPathRoot(paride.RootPath)!);
-        return drive.AvailableFreeSpace - plan.ParityBytes;
-    }
+    /// <summary>
+    /// Free space where the root lives minus the parity the plan writes; negative = does not fit, null = the system
+    /// does not report free space (then the engine reports a full disk itself).
+    /// </summary>
+    public long? SpaceLeftAfter(CreatePlan plan) => VolumeSpace.Available(paride.RootPath) - plan.ParityBytes;
 
     public async Task<IReadOnlyList<CreatedSet>> CreateAsync(CreatePlan plan,
         IProgress<(PlannedSet Set, Par2Progress Progress)>? progress = null, CancellationToken ct = default)

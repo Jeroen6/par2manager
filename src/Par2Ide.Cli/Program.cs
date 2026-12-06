@@ -168,9 +168,10 @@ internal static class Program
         foreach (var s in plan.Sets)
             Console.WriteLine($"{s.Par2Path,-56} {(s.Strategy == PlannedStrategy.PerFile ? "file" : "folder"),-10} {s.Files.Count,6} " +
                               $"{Size(s.DataBytes),10} {Size(s.BlockSize),9} {Size(s.ParityBytes),10}");
-        long left = new DriveInfo(Path.GetPathRoot(paride.RootPath)!).AvailableFreeSpace - plan.ParityBytes;
+        long? left = VolumeSpace.Available(paride.RootPath) - plan.ParityBytes;
         Console.WriteLine($"{plan.Sets.Count} sets, {plan.FileCount} files, {Size(plan.DataBytes)} data, {Size(plan.ParityBytes)} parity " +
-                          $"at {plan.RedundancyPercent}%; free space after: {(left < 0 ? "DOES NOT FIT, short " + Size(-left) : Size(left))}");
+                          $"at {plan.RedundancyPercent}%; free space after: " +
+                          (left is null ? "unknown" : left < 0 ? "DOES NOT FIT, short " + Size(-left.Value) : Size(left.Value)));
         if (!execute) return 0;
         if (left < 0) return 1;
 
