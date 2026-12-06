@@ -226,6 +226,29 @@ public sealed class CreatePlannerTests
     }
 
     [TestMethod]
+    public void Explicit_strategies_name_a_one_file_set_after_its_folder()
+    {
+        var index = Index(("folder1/file1", 50 * MB), ("folder2/file2.a", 50 * MB), ("folder2/file2.b", 50 * MB));
+        CollectionAssert.AreEquivalent(new[] { "folder1/folder1.par2", "folder2/folder2.par2" },
+            Paths(Planner().Plan(index, "", new PlanOptions { Mode = PlanMode.PerFolder })));
+        CollectionAssert.Contains(Paths(Planner().Plan(index, "", new PlanOptions { Mode = PlanMode.PerSubfolder })), "folder1/folder1.par2");
+        CollectionAssert.Contains(Paths(Planner().Plan(index, "folder1")), "folder1/file1.par2"); // Auto: a lone file is a per-file set
+    }
+
+    [TestMethod]
+    public void A_set_at_the_root_is_named_after_the_root_folder()
+    {
+        var files = Index(("a.txt", 1 * KB), ("b.txt", 1 * KB));
+        RootIndex At(string root) => new()
+        {
+            RootPath = root, Files = files.Files, Sets = [], Coverage = files.Coverage,
+            UnreadablePar2Files = [], Excluded = files.Excluded,
+        };
+        Assert.AreEqual("Series.par2", Planner().Plan(At(Path.Combine(Path.GetTempPath(), "Series"))).Sets.Single().Par2Path);
+        Assert.AreEqual("root.par2", Planner().Plan(At(Path.GetPathRoot(Path.GetTempPath())!)).Sets.Single().Par2Path, "a drive has no name");
+    }
+
+    [TestMethod]
     public void Depth_zero_is_the_chosen_folder_as_one_set()
     {
         var plan = Planner().Plan(Photos(), "photos/2018", new PlanOptions { Mode = PlanMode.PerSubfolder, Depth = 0 });

@@ -9,8 +9,9 @@ using Par2Ide.Core.Planning;
 namespace Par2Ide.App.Controls;
 
 /// <summary>
-/// Shows what a strategy does: the real planner runs on a small example folder with the root's settings, and every
-/// file is coloured by the set it ends up in. The legend lists the par2 files that would be written.
+/// Shows what a strategy does: the real planner runs on a small example tree with the root's settings, and the par2
+/// files it would write appear in the tree where they would be written — after the file for a per-file set, at the
+/// end of the folder for a folder set. A file's dot and its par2 file share a colour.
 /// </summary>
 public sealed class StrategyDiagram : Control
 {
@@ -20,25 +21,26 @@ public sealed class StrategyDiagram : Control
     public static readonly StyledProperty<RootConfig?> ConfigProperty =
         AvaloniaProperty.Register<StrategyDiagram, RootConfig?>(nameof(Config));
 
-    static StrategyDiagram() => AffectsRender<StrategyDiagram>(OptionsProperty, ConfigProperty);
+    static StrategyDiagram()
+    {
+        AffectsMeasure<StrategyDiagram>(OptionsProperty, ConfigProperty);
+        AffectsRender<StrategyDiagram>(OptionsProperty, ConfigProperty);
+    }
 
     public PlanOptions? Options { get => GetValue(OptionsProperty); set => SetValue(OptionsProperty, value); }
     public RootConfig? Config { get => GetValue(ConfigProperty); set => SetValue(ConfigProperty, value); }
 
-    private const long KB = 1024, MB = 1024 * KB, GB = 1024 * MB;
-    private const double Row = 17, Pad = 8, Chip = 9;
+    private const double RowHeight = 17, Pad = 10, Indent = 16, Dot = 8;
 
-    /// <summary>The example: a folder with a loose file, a movie and a show with two seasons.</summary>
-    private static readonly (string Path, long Size)[] Example =
+    /// <summary>The example tree. One file is large, so Auto's large-file split shows; the rest are small.</summary>
+    private static readonly (string Path, bool Large)[] Example =
     [
-        ("readme.txt", 4 * KB),
-        ("Movie (2021)/Movie.mkv", 4 * GB),
-        ("Movie (2021)/Movie.srt", 80 * KB),
-        ("Show/Season 1/E01.mkv", 1536 * MB),
-        ("Show/Season 1/E02.mkv", 1536 * MB),
-        ("Show/Season 1/E01.srt", 60 * KB),
-        ("Show/Season 2/E01.mkv", 1536 * MB),
-        ("Show/Season 2/E02.mkv", 1536 * MB),
+        ("folder1/file1", false),
+        ("folder2/file2", true),
+        ("folder2/folder2.1/file2.1.a", false),
+        ("folder2/folder2.1/file2.1.b", false),
+        ("folder2/folder2.2/file2.2.a", false),
+        ("folder2/folder2.2/file2.2.b", false),
     ];
 
     private static readonly IBrush[] Palette =
@@ -46,106 +48,130 @@ public sealed class StrategyDiagram : Control
             .Select(c => (IBrush)new SolidColorBrush(Color.Parse(c))).ToArray();
 
     private static readonly IBrush Ink = new SolidColorBrush(Color.Parse("#2B3038"));
-    private static readonly IBrush Muted = new SolidColorBrush(Color.Parse("#6B7380"));
+    private static readonly IBrush Muted = new SolidColorBrush(Color.Parse("#7B838E"));
+    private static readonly IPen Guide = new Pen(new SolidColorBrush(Color.Parse("#DADDE2")), 1);
     private static readonly IBrush Frame = new SolidColorBrush(Color.Parse("#E1E4E8"));
-    private static readonly Typeface Ui = new(FontFamily.Default);
     private static readonly Typeface Mono = new("Cascadia Mono,Consolas,DejaVu Sans Mono,monospace");
+    private static readonly Typeface Ui = new(FontFamily.Default);
+
+    private enum Kind { Folder, File, Par2 }
+
+    private sealed record Line(int Depth, Kind Kind, string Text, IBrush? Brush, string? Note);
+
+    private List<Line> _lines = [];
+    private int _setCount;
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var rows = Rows().Count;
-        return new Size(double.IsInfinity(availableSize.Width) ? 560 : availableSize.Width, Pad * 2 + Row * (rows + 1));
+        Build();
+        double width = double.IsInfinity(availableSize.Width) ? 340 : availableSize.Width;
+        return new Size(width, Pad * 2 + RowHeight * (_lines.Count + 1));
     }
 
     public override void Render(DrawingContext context)
     {
         context.DrawRectangle(Brushes.White, new Pen(Frame, 1), new Rect(Bounds.Size).Deflate(0.5), 6, 6);
-        if (Options is not { } options || Config is not { } config) return;
+        if (_lines.Count == 0) return;
 
-        var plan = Plan(config, options);
-        var colour = new Dictionary<string, IBrush>(StringComparer.Ordinal);
-        for (int i = 0; i < plan.Sets.Count; i++)
-            foreach (var f in plan.Sets[i].Files) colour[f.RelPath] = Palette[i % Palette.Length];
-
-        double treeWidth = Math.Min(225, Bounds.Width * 0.42);
-        double y = Pad;
-        Text(context, "Example folder", Pad, y, 11, Muted, Ui);
-        Text(context, $"{plan.Sets.Count} set{(plan.Sets.Count == 1 ? "" : "s")} written · files per set", treeWidth + Pad, y, 11, Muted, Ui);
-        y += Row;
-
-        foreach (var (depth, name, rel, size) in Rows())
+        Text(context, $"Example · {_setCount} par2 set{(_setCount == 1 ? "" : "s")}", Pad, Pad, 11, Muted, Ui);
+        for (int i = 0; i < _lines.Count; i++)
         {
-            double x = Pad + depth * 14;
-            if (rel is null)
-                Text(context, name + "/", x, y, 12, Ink, Ui, FontWeight.SemiBold);
-            else
+            var line = _lines[i];
+            double y = Pad + RowHeight * (i + 1);
+            double x = Pad + line.Depth * Indent;
+
+            // Tree guides: a vertical line for each open level, and a tick to this row.
+            for (int d = 1; d <= line.Depth; d++)
             {
-                var brush = colour.GetValueOrDefault(rel, Muted);
-                context.DrawRectangle(brush, null, new Rect(x, y + 4, Chip, Chip), 2, 2);
-                Text(context, name, x + Chip + 5, y, 12, Ink, Mono);
-                Text(context, Size(size), treeWidth - 52, y, 11, Muted, Ui);
+                double gx = Pad + (d - 1) * Indent + 4;
+                context.DrawLine(Guide, new Point(gx, y), new Point(gx, y + RowHeight));
+                if (d == line.Depth) context.DrawLine(Guide, new Point(gx, y + RowHeight / 2), new Point(x - 3, y + RowHeight / 2));
             }
-            y += Row;
-        }
 
-        // Legend: one line per set, in the set's colour, with where its par2 file goes.
-        double ly = Pad + Row;
-        for (int i = 0; i < plan.Sets.Count && ly < Bounds.Height - Row; i++, ly += Row)
-        {
-            var set = plan.Sets[i];
-            var brush = Palette[i % Palette.Length];
-            context.DrawRectangle(brush, null, new Rect(treeWidth + Pad, ly + 4, Chip, Chip), 2, 2);
-            var label = $"{set.Par2Path} · {set.Files.Count}";
-            Text(context, label, treeWidth + Pad + Chip + 6, ly, 11, brush, Mono, maxWidth: Bounds.Width - treeWidth - Pad * 2 - Chip - 6);
+            switch (line.Kind)
+            {
+                case Kind.Folder:
+                    Text(context, line.Text, x, y, 12, Ink, Ui, FontWeight.SemiBold);
+                    break;
+                case Kind.File:
+                    context.DrawEllipse(line.Brush, null, new Point(x + Dot / 2, y + RowHeight / 2), Dot / 2, Dot / 2);
+                    var name = Text(context, line.Text, x + Dot + 5, y, 12, Ink, Mono);
+                    if (line.Note is not null) Text(context, line.Note, x + Dot + 11 + name, y, 11, Muted, Ui);
+                    break;
+                case Kind.Par2:
+                    // "+ name.par2" in the colour of what it covers, on a light band so it reads as an addition.
+                    var band = new Rect(x - 2, y + 1, Bounds.Width - x - Pad + 2, RowHeight - 2);
+                    context.DrawRectangle(new SolidColorBrush(((ISolidColorBrush)line.Brush!).Color, 0.08), null, band, 3, 3);
+                    var w = Text(context, "+ " + line.Text, x, y, 12, line.Brush!, Mono, FontWeight.SemiBold);
+                    if (line.Note is not null) Text(context, line.Note, x + w + 8, y, 11, line.Brush!, Ui);
+                    break;
+            }
         }
     }
 
-    private static CreatePlan Plan(RootConfig config, PlanOptions options)
+    /// <summary>Plans the example and lays it out as tree lines with the par2 files in place.</summary>
+    private void Build()
     {
+        _lines = [];
+        if (Options is not { } options || Config is not { } config) return;
+        long large = Math.Max(config.PerFileThresholdBytes * 2, 1L << 30), small = 50L << 20;
         var index = new RootIndex
         {
-            RootPath = "",
-            Files = Example.ToDictionary(f => f.Path, f => new FsFile(f.Path, f.Size, DateTime.UnixEpoch)),
+            RootPath = "root",
+            Files = Example.ToDictionary(f => f.Path, f => new FsFile(f.Path, f.Large ? large : small, DateTime.UnixEpoch)),
             Sets = [],
             Coverage = new Dictionary<string, IReadOnlyList<ParSet>>(),
             UnreadablePar2Files = [],
             Excluded = new HashSet<string>(),
         };
-        // Folder rules of the real root do not apply to the example.
-        return new CreatePlanner(config with { FolderRules = [] }) { MemoryBudgetMB = 1024 }
+        // The real root's folder rules do not apply to the example.
+        var plan = new CreatePlanner(config with { FolderRules = [] }) { MemoryBudgetMB = 1024 }
             .Plan(index, "", options with { FollowFolderRules = false });
-    }
+        _setCount = plan.Sets.Count;
 
-    /// <summary>The example as tree rows: folders (rel = null) followed by their files.</summary>
-    private static List<(int Depth, string Name, string? Rel, long Size)> Rows()
-    {
-        var rows = new List<(int, string, string?, long)>();
-        var seen = new HashSet<string>();
-        foreach (var (path, size) in Example)
+        var brushOf = new Dictionary<PlannedSet, IBrush>();
+        for (int i = 0; i < plan.Sets.Count; i++) brushOf[plan.Sets[i]] = Palette[i % Palette.Length];
+        var setOf = plan.Sets.SelectMany(s => s.Files.Select(f => (f.RelPath, Set: s))).ToDictionary(x => x.RelPath, x => x.Set);
+
+        _lines.Add(new Line(0, Kind.Folder, "root", null, null));
+        Folder("", 1);
+
+        void Folder(string folder, int depth)
         {
-            var parts = path.Split('/');
-            for (int d = 0; d < parts.Length - 1; d++)
+            string Prefix(string p) => folder.Length == 0 ? p : folder + "/" + p;
+            var entries = Example.Select(f => f.Path).Where(p => folder.Length == 0 || p.StartsWith(folder + "/", StringComparison.Ordinal))
+                .Select(p => folder.Length == 0 ? p : p[(folder.Length + 1)..]).ToList();
+
+            foreach (var file in entries.Where(e => !e.Contains('/')))
             {
-                var folder = string.Join('/', parts[..(d + 1)]);
-                if (seen.Add(folder)) rows.Add((d, parts[d], null, 0));
+                var rel = Prefix(file);
+                var set = setOf[rel];
+                _lines.Add(new Line(depth, Kind.File, file, brushOf[set], Example.First(f => f.Path == rel).Large ? "large" : null));
+                if (set.Strategy == PlannedStrategy.PerFile)
+                    _lines.Add(new Line(depth, Kind.Par2, RootIndexer.FileName(set.Par2Path), brushOf[set], null));
             }
-            rows.Add((parts.Length - 1, parts[^1], path, size));
+            foreach (var sub in entries.Where(e => e.Contains('/')).Select(e => e[..e.IndexOf('/')]).Distinct())
+            {
+                _lines.Add(new Line(depth, Kind.Folder, sub, null, null));
+                Folder(Prefix(sub), depth + 1);
+            }
+            // Folder sets written here: at the end of the folder, with what they cover when that is not obvious.
+            foreach (var set in plan.Sets.Where(s => s.Strategy == PlannedStrategy.PerFolder && s.BaseFolder == folder))
+            {
+                bool below = set.Files.Any(f => RootIndexer.DirName(f.RelPath) != folder);
+                _lines.Add(new Line(depth, Kind.Par2, RootIndexer.FileName(set.Par2Path), brushOf[set],
+                    $"{set.Files.Count} file{(set.Files.Count == 1 ? "" : "s")}{(below ? ", subfolders included" : "")}"));
+            }
         }
-        return rows;
     }
 
-    private static string Size(long b) => b >= GB ? $"{b / (double)GB:0.#} GB" : b >= MB ? $"{b / (double)MB:0} MB" : $"{b / (double)KB:0} KB";
-
-    private static void Text(DrawingContext context, string text, double x, double y, double size, IBrush brush, Typeface face,
-        FontWeight weight = FontWeight.Normal, double maxWidth = double.PositiveInfinity)
+    /// <returns>The drawn width.</returns>
+    private static double Text(DrawingContext context, string text, double x, double y, double size, IBrush brush, Typeface face,
+        FontWeight weight = FontWeight.Normal)
     {
         var ft = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface(face.FontFamily, FontStyle.Normal, weight), size, brush)
-        {
-            MaxTextWidth = maxWidth > 0 ? maxWidth : double.PositiveInfinity,
-            MaxLineCount = 1,
-            Trimming = TextTrimming.CharacterEllipsis,
-        };
-        context.DrawText(ft, new Point(x, y + (Row - ft.Height) / 2));
+            new Typeface(face.FontFamily, FontStyle.Normal, weight), size, brush);
+        context.DrawText(ft, new Point(x, y + (RowHeight - ft.Height) / 2));
+        return ft.Width;
     }
 }

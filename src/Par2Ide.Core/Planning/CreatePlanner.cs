@@ -122,6 +122,7 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
 
     public CreatePlan Plan(RootIndex index, string scope, PlanOptions options)
     {
+        _rootName = RootName(index);
         var files = index.Uncovered
             .Where(f => scope.Length == 0 || f.RelPath == scope || f.RelPath.StartsWith(scope + "/", StringComparison.Ordinal))
             .OrderBy(f => f.RelPath, StringComparer.Ordinal)
@@ -173,6 +174,15 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
     /// the deepest folder holding all their files. Large files are not split off here: the row is regrouped as a whole.
     /// Returns the full new plan.
     /// </summary>
+    /// <summary>Name of a set at the root: the root folder's own name ("root" when it has none, e.g. a drive).</summary>
+    private string _rootName = "root";
+
+    private static string RootName(RootIndex index)
+    {
+        var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(index.RootPath));
+        return string.IsNullOrEmpty(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ? "root" : name;
+    }
+
     public CreatePlan Regroup(CreatePlan plan, IReadOnlyCollection<PlannedSet> sets, PlanMode target)
     {
         var rest = plan.Sets.Where(s => !sets.Contains(s)).ToList();
@@ -227,7 +237,11 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
                 break;
         }
         foreach (var g in groups.OrderBy(g => g.Files[0].RelPath, StringComparer.Ordinal))
-            sets.Add(g.Files.Count == 1 ? PerFile(g.Files[0], taken) : PerFolder(g, taken, anchors.Contains(g.Path) ? g.Path : null));
+            // Auto turns a group of one file into a per-file set; the explicit strategies name a set after its folder,
+            // however many files it holds (a season folder is always <folder>.par2).
+            sets.Add(auto && g.Files.Count == 1
+                ? PerFile(g.Files[0], taken)
+                : PerFolder(g, taken, anchors.Contains(g.Path) ? g.Path : null));
         return sets;
     }
 
@@ -333,7 +347,7 @@ public sealed class CreatePlanner(RootConfig config, Func<string, bool>? fileExi
     {
         g.Files.Sort((a, b) => string.CompareOrdinal(a.RelPath, b.RelPath));
         string baseFolder = anchor ?? CommonFolder(g.Files.Select(f => f.RelPath));
-        string name = baseFolder.Length == 0 ? "root" : RootIndexer.FileName(baseFolder);
+        string name = baseFolder.Length == 0 ? _rootName : RootIndexer.FileName(baseFolder);
         if (g.Part > 0) name += $".part{g.Part}";
         string par2 = (baseFolder.Length == 0 ? "" : baseFolder + "/") + name + ".par2";
 

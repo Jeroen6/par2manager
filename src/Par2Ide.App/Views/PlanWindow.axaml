@@ -7,7 +7,7 @@
         Title="Create parity" Width="1180" Height="760" MinWidth="900" MinHeight="480"
         WindowStartupLocation="CenterOwner">
   <DockPanel Margin="20">
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,16,560" Margin="0,0,0,12">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,16,380" Margin="0,0,0,12">
       <StackPanel Grid.Column="0" Spacing="8">
         <TextBlock Text="Create parity" FontSize="18" FontWeight="SemiBold" />
         <TextBlock Text="{Binding ScopeText}" Foreground="#4A525E" FontSize="12.5" />
