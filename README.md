@@ -1,7 +1,7 @@
 # Par2 IDE
 
 Desktop tool (Windows, Debian) to index, inspect and create PAR2 parity sets under a root folder.
-Spec: (link removed)
+Specification and design notes: [doc/](doc/README.md).
 
 ## Layout
 

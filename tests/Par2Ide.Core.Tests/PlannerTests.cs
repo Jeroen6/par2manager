@@ -36,7 +36,7 @@ public sealed class CreatePlannerTests
         ("photos/2018/c.jpg", 5 * MB), ("photos/2018/e.jpg", 5 * MB), ("photos/2018/video.mp4", 900 * MB),
         ("photos/2018/raw/d.cr3", 30 * MB), ("photos/2018/raw/f.cr3", 30 * MB));
 
-    /// <summary>A series: ten season folders of large episodes, 130 GB each.</summary>
+    /// <summary>A series: ten season folders of large episodes, 132 GB each, with a small text file per season.</summary>
     private static RootIndex Series()
     {
         var files = new List<(string, long)>();

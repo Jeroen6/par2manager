@@ -10,9 +10,3 @@ external disk, shows what is protected and how healthy it is, and creates, verif
 | [architecture.md](architecture.md) | Projects, engine integration, catalog storage, tests |
 | [decisions.md](decisions.md) | Decision log with the reasons |
 
-Living sources these documents were consolidated from:
-
-- Spec doc: (link removed)
-- Screen mock-ups: (link removed)
-
-When they disagree with the files here, the files here win.

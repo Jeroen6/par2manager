@@ -1,7 +1,6 @@
 # Par2 IDE screen design
 
-Mock-ups: (link removed) (*Tree view* is the current direction; the
-*formal archive* row was explored and rejected).
+The tree view is the current direction; a "formal archive" layout was explored and rejected.
 
 ## Principles
 
