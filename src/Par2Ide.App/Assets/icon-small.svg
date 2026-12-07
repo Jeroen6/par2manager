@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Small sizes (16, 24 px): the same shield with fewer, larger blocks. -->
+  <path d="M128 10 L230 44 V120 C230 184 186 224 128 248 C70 224 26 184 26 120 V44 Z" fill="#0E747B"/>
+  <rect x="70" y="62" width="50" height="50" rx="6" fill="#FFFFFF"/>
+  <rect x="136" y="62" width="50" height="50" rx="6" fill="#F2B544"/>
+  <rect x="70" y="128" width="116" height="50" rx="6" fill="#7FD3D8"/>
+</svg>

@@ -15,6 +15,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        RootTitleText.AddHandler(Gestures.DoubleTappedEvent, RootTitleDoubleTapped, RoutingStrategies.Bubble, handledEventsToo: true);
         JobsPanel.Height = Settings.Load().JobsPanelHeight;
         // The grip resizes the jobs panel: dragging up makes it taller. Kept between 90 px and all but 200 px of
         // the window, and remembered.
@@ -76,14 +77,28 @@ public sealed partial class MainWindow : Window
 
     private void ShowInFileManager(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainViewModel { Selected: { } node }) return;
-        var path = node.FullPath;
+        if (DataContext is MainViewModel { Selected: { } node }) FileManager.Show(node.FullPath, node.IsFolder);
+    }
+
+    /// <summary>Double-click on the root name in the header. Registered with handledEventsToo: the text block
+    /// handles the presses itself to select a word.</summary>
+    private void RootTitleDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (DataContext is MainViewModel { RootPath: { Length: > 0 } root }) FileManager.Show(root, isFolder: true);
+    }
+}
+
+/// <summary>Opens a folder, or the folder of a file with the file selected (Windows), in the system file manager.</summary>
+public static class FileManager
+{
+    public static void Show(string path, bool isFolder)
+    {
         try
         {
             if (OperatingSystem.IsWindows())
-                Process.Start("explorer.exe", node.IsFolder ? $"\"{path}\"" : $"/select,\"{path}\"");
+                Process.Start("explorer.exe", isFolder ? $"\"{path}\"" : $"/select,\"{path}\"");
             else
-                Process.Start(new ProcessStartInfo("xdg-open", node.IsFolder ? path : Path.GetDirectoryName(path)!) { UseShellExecute = false });
+                Process.Start(new ProcessStartInfo("xdg-open", isFolder ? path : Path.GetDirectoryName(path)!) { UseShellExecute = false });
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
     }

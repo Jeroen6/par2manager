@@ -3,7 +3,7 @@
         xmlns:vm="using:Par2Ide.App.ViewModels"
         xmlns:c="using:Par2Ide.App.Controls"
         x:Class="Par2Ide.App.Views.SettingsWindow"
-        x:DataType="vm:SettingsViewModel"
+        x:DataType="vm:SettingsViewModel" Icon="/Assets/icon.ico"
         Title="Settings" Width="720" Height="820" MinWidth="600" MinHeight="480"
         WindowStartupLocation="CenterOwner">
   <Window.Styles>

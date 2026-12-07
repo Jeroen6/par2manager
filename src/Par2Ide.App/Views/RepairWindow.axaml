@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Par2Ide.App.ViewModels"
         x:Class="Par2Ide.App.Views.RepairWindow"
-        x:DataType="vm:RepairViewModel"
+        x:DataType="vm:RepairViewModel" Icon="/Assets/icon.ico"
         Title="Repair" Width="820" Height="600" MinWidth="560" MinHeight="380"
         WindowStartupLocation="CenterOwner">
   <DockPanel Margin="20">

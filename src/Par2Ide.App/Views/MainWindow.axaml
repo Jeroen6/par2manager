@@ -4,7 +4,7 @@
         xmlns:c="using:Par2Ide.App.Controls"
         xmlns:core="using:Par2Ide.Core.Indexing"
         x:Class="Par2Ide.App.Views.MainWindow"
-        x:DataType="vm:MainViewModel"
+        x:DataType="vm:MainViewModel" Icon="/Assets/icon.ico"
         Title="Par2 IDE" Width="1200" Height="780" MinWidth="760" MinHeight="480"
         Background="#F4F5F7">
 
@@ -12,10 +12,15 @@
     <!-- Header -->
     <Border DockPanel.Dock="Top" Background="White" BorderBrush="#E1E4E8" BorderThickness="0,0,0,1" Padding="14,8">
       <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-        <TextBlock Grid.Column="0" Text="Par2 IDE" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" Margin="0,0,16,0" />
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,16,0">
+          <Image Source="/Assets/icon-256.png" Width="22" Height="22" RenderOptions.BitmapInterpolationMode="HighQuality" />
+          <TextBlock Text="Par2 IDE" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" />
+        </StackPanel>
         <Button Grid.Column="1" Content="Open root…" Command="{Binding OpenRootCommand}" IsEnabled="{Binding !IsBusy}" />
-        <TextBlock Grid.Column="2" Text="{Binding RootTitle}" VerticalAlignment="Center" Margin="12,0"
-                   TextTrimming="CharacterEllipsis" Foreground="#3D4450" />
+        <!-- Selectable; a double-click opens the root in the file manager (handler in code-behind). -->
+        <SelectableTextBlock Grid.Column="2" x:Name="RootTitleText" Text="{Binding RootTitle}" VerticalAlignment="Center" Margin="12,0"
+                             TextTrimming="CharacterEllipsis" Foreground="#3D4450" Cursor="IBeam"
+                             ToolTip.Tip="Double-click to open the root in the file manager" />
         <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
           <Button Content="Settings" Command="{Binding OpenSettingsCommand}" IsEnabled="{Binding CanAct}" />
           <Button Content="Re-index" Command="{Binding ReindexCommand}" IsEnabled="{Binding CanAct}" />
