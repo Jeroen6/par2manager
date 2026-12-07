@@ -2,53 +2,79 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Par2Ide.App.ViewModels"
         xmlns:c="using:Par2Ide.App.Controls"
+        xmlns:v="using:Par2Ide.App.Views"
         x:Class="Par2Ide.App.Views.PlanWindow"
         x:DataType="vm:PlanViewModel"
-        Title="Create parity" Width="1180" Height="760" MinWidth="900" MinHeight="480"
+        Title="Create parity" Width="1180" Height="800" MinWidth="900" MinHeight="480"
         WindowStartupLocation="CenterOwner">
-  <DockPanel Margin="20">
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,16,380" Margin="0,0,0,12">
-      <StackPanel Grid.Column="0" Spacing="8">
-        <TextBlock Text="Create parity" FontSize="18" FontWeight="SemiBold" />
-        <TextBlock Text="{Binding ScopeText}" Foreground="#4A525E" FontSize="12.5" />
+  <Window.Styles>
+    <Style Selector="ListBox.tree ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="ListBox.tree ListBoxItem:selected /template/ ContentPresenter, ListBox.tree ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F3F5F7" />
+    </Style>
+  </Window.Styles>
 
-        <RadioButton GroupName="strategy" IsChecked="{Binding IsPerFolder}" Margin="0,8,0,0">
+  <DockPanel Margin="20,16,20,16">
+    <!-- Title, explainer, options -->
+    <StackPanel DockPanel.Dock="Top" Spacing="10">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Text="Create parity" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <!-- ⓘ: both strategies explained with examples; on hover and on click. -->
+        <Button Width="22" Height="22" Padding="0" CornerRadius="11" MinWidth="0" VerticalAlignment="Center"
+                Background="#E8ECEF" BorderThickness="0" ToolTip.ShowDelay="250">
+          <TextBlock Text="i" FontWeight="Bold" FontSize="13" Foreground="#0B6E75" HorizontalAlignment="Center" VerticalAlignment="Center" FontStyle="Italic" />
+          <ToolTip.Tip>
+            <v:StrategyExplainer />
+          </ToolTip.Tip>
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedLeft">
+              <v:StrategyExplainer />
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+      </StackPanel>
+      <TextBlock Text="{Binding ScopeText}" Foreground="#4A525E" FontSize="12.5" Margin="0,-6,0,0" />
+
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto" RowDefinitions="Auto,Auto">
+        <RadioButton Grid.Row="0" GroupName="strategy" IsChecked="{Binding IsPerFolder}" MinWidth="120">
           <TextBlock Text="Per folder" FontWeight="SemiBold" />
         </RadioButton>
-        <StackPanel Margin="28,0,0,0" Spacing="4" IsEnabled="{Binding IsPerFolder}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <CheckBox IsChecked="{Binding ExceptLargeFiles}" Content="except for files of" VerticalAlignment="Center" />
-            <NumericUpDown Value="{Binding LargeFileGB}" Minimum="0.1" Maximum="100000" Increment="4" FormatString="0.#" Width="110"
-                           IsEnabled="{Binding ExceptLargeFiles}" />
-            <TextBlock Text="GB or more: a set per file" VerticalAlignment="Center" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <CheckBox IsChecked="{Binding ExceptLargeFolders}" Content="except for folders of" VerticalAlignment="Center" />
-            <NumericUpDown Value="{Binding LargeFolderGB}" Minimum="0.1" Maximum="100000" Increment="50" FormatString="0.#" Width="110"
-                           IsEnabled="{Binding ExceptLargeFolders}" />
-            <TextBlock Text="GB or more: a set per file" VerticalAlignment="Center" />
-          </StackPanel>
+        <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6" IsEnabled="{Binding IsPerFolder}">
+          <CheckBox IsChecked="{Binding ExceptLargeFiles}" Content="except for files of" VerticalAlignment="Center" />
+          <NumericUpDown Value="{Binding LargeFileGB}" Minimum="0.1" Maximum="100000" Increment="4" FormatString="0.#" Width="100"
+                         IsEnabled="{Binding ExceptLargeFiles}" />
+          <TextBlock Text="GB or more" VerticalAlignment="Center" Margin="0,0,16,0" />
+          <CheckBox IsChecked="{Binding ExceptLargeFolders}" Content="except for folders of" VerticalAlignment="Center" />
+          <NumericUpDown Value="{Binding LargeFolderGB}" Minimum="0.1" Maximum="100000" Increment="50" FormatString="0.#" Width="100"
+                         IsEnabled="{Binding ExceptLargeFolders}" />
+          <TextBlock Text="GB or more" VerticalAlignment="Center" />
         </StackPanel>
-
-        <RadioButton GroupName="strategy" IsChecked="{Binding IsPerFile}" Margin="0,6,0,0">
+        <RadioButton Grid.Row="1" GroupName="strategy" IsChecked="{Binding IsPerFile}" Margin="0,6,0,0">
           <TextBlock Text="Per file" FontWeight="SemiBold" />
         </RadioButton>
-        <StackPanel Margin="28,0,0,0" Orientation="Horizontal" Spacing="6" IsEnabled="{Binding IsPerFile}">
+        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,6,0,0" IsEnabled="{Binding IsPerFile}">
           <CheckBox IsChecked="{Binding SmallFoldersTogether}" Content="use per folder if the folder is less than" VerticalAlignment="Center" />
-          <NumericUpDown Value="{Binding SmallFolderMB}" Minimum="1" Maximum="1048576" Increment="100" FormatString="0" Width="110"
+          <NumericUpDown Value="{Binding SmallFolderMB}" Minimum="1" Maximum="1048576" Increment="100" FormatString="0" Width="100"
                          IsEnabled="{Binding SmallFoldersTogether}" />
           <TextBlock Text="MB" VerticalAlignment="Center" />
         </StackPanel>
-
-        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
+        <StackPanel Grid.Row="0" Grid.Column="3" Orientation="Horizontal" Spacing="8">
           <TextBlock Text="Redundancy" VerticalAlignment="Center" />
           <NumericUpDown Value="{Binding Redundancy}" Minimum="0.01" Maximum="100" Increment="0.25" FormatString="0.##'%'" Width="140" />
         </StackPanel>
-      </StackPanel>
-      <c:StrategyDiagram Grid.Column="2" Options="{Binding Options}" Config="{Binding Config}" VerticalAlignment="Top" />
-    </Grid>
+        <StackPanel Grid.Row="1" Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+          <ToggleButton IsChecked="{Binding ShowTree}" Content="Tree" Padding="14,3" CornerRadius="4,0,0,4" />
+          <ToggleButton IsChecked="{Binding ShowList}" Content="List" Padding="14,3" CornerRadius="0,4,4,0" />
+        </StackPanel>
+      </Grid>
+      <Border Height="1" Background="#E1E4E8" />
+    </StackPanel>
 
-    <Border DockPanel.Dock="Bottom" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+    <!-- Totals and actions -->
+    <Border DockPanel.Dock="Bottom" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,8,0,0">
       <StackPanel Spacing="8">
         <TextBlock Text="{Binding Footnote}" FontSize="12" Foreground="#5F6773" TextWrapping="Wrap" />
         <Grid ColumnDefinitions="*,Auto,Auto">
@@ -59,32 +85,81 @@
       </StackPanel>
     </Border>
 
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,80,70,90,80,90" Margin="8,0,8,4">
-      <TextBlock Grid.Column="0" Text="Set" Classes="label" />
-      <TextBlock Grid.Column="1" Text="Kind" Classes="label" />
-      <TextBlock Grid.Column="2" Text="Files" Classes="label" HorizontalAlignment="Right" />
-      <TextBlock Grid.Column="3" Text="Data" Classes="label" HorizontalAlignment="Right" />
-      <TextBlock Grid.Column="4" Text="Block" Classes="label" HorizontalAlignment="Right" />
-      <TextBlock Grid.Column="5" Text="Parity" Classes="label" HorizontalAlignment="Right" />
-    </Grid>
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl ItemsSource="{Binding Rows}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:PlanRowViewModel">
-            <Border BorderBrush="#ECEEF1" BorderThickness="0,0,0,1" Padding="8,5">
-              <Grid ColumnDefinitions="*,80,70,90,80,90">
-                <TextBlock Grid.Column="0" Text="{Binding Par2Path}" Classes="mono" FontSize="12.5" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Par2Path}" />
-                <TextBlock Grid.Column="1" Text="{Binding Strategy}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="2" Text="{Binding Files}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="3" Text="{Binding Data}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="4" Text="{Binding Block}" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="{Binding BlockTip}" />
-                <TextBlock Grid.Column="5" Text="{Binding Parity}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-              </Grid>
-            </Border>
+    <!-- Tree: files with a } per set and the par2 file it writes -->
+    <DockPanel IsVisible="{Binding ShowTree}">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,90,44,*,90" Margin="8,0,8,4">
+        <TextBlock Grid.Column="0" Text="Files" Classes="label" />
+        <TextBlock Grid.Column="1" Text="Size" Classes="label" HorizontalAlignment="Right" />
+        <TextBlock Grid.Column="3" Text="Par2 set" Classes="label" Margin="8,0,0,0" />
+        <TextBlock Grid.Column="4" Text="Parity" Classes="label" HorizontalAlignment="Right" />
+      </Grid>
+      <ListBox Classes="tree" ItemsSource="{Binding TreeRows}" Background="Transparent" BorderThickness="0">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:PlanTreeRow">
+            <Grid ColumnDefinitions="*,90,44,*,90" Height="26" Margin="8,0">
+              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" Margin="{Binding Indent, Converter={x:Static v:PlanWindow.IndentToMargin}}"
+                          VerticalAlignment="Center">
+                <Button Content="{Binding Glyph}" Command="{Binding ToggleCommand}" IsVisible="{Binding CanExpand}"
+                        Width="18" Height="18" Padding="0" MinWidth="0" Background="Transparent" BorderThickness="0"
+                        FontSize="11" Foreground="#6B7380" />
+                <Border Width="18" IsVisible="{Binding !CanExpand}" />
+                <Path IsVisible="{Binding IsFolder}" Data="M0,0 h6 l2,2 h8 v10 h-16 z" Fill="#9AA3AE" VerticalAlignment="Center" />
+                <Ellipse IsVisible="{Binding !IsFolder}" Width="8" Height="8" Fill="{Binding Dot}" VerticalAlignment="Center" Margin="4,0" />
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="12.5"
+                           Classes.mono="{Binding !IsFolder}" FontWeight="{Binding IsFolder, Converter={x:Static v:PlanWindow.BoldIf}}" />
+                <TextBlock Text="{Binding Note}" FontSize="12" Foreground="#6B7380" VerticalAlignment="Center" />
+                <Border IsVisible="{Binding HasTag}" Background="#ECEEF1" CornerRadius="3" Padding="5,0" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Tag}" FontSize="11" FontWeight="SemiBold" Foreground="#4A525E" />
+                </Border>
+              </StackPanel>
+              <TextBlock Grid.Column="1" Text="{Binding Size}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12.5" Foreground="#4A525E" />
+              <c:BracketCell Grid.Column="2" Part="{Binding Bracket}" Brush="{Binding SetBrush}" IsLabel="{Binding IsLabel}" Margin="8,0,0,0" />
+              <Border Grid.Column="3" Grid.ColumnSpan="2" IsVisible="{Binding IsLabel}" Background="{Binding SetTint}" CornerRadius="4" Margin="0,2">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="8,0">
+                  <Path Data="M0,-7 L6,-4.8 L6,0.4 C6,4.3 3,6.4 0,7.7 C-3,6.4 -6,4.3 -6,0.4 L-6,-4.8 Z M0,-3.4 V3.4 M-3.4,0 H3.4"
+                        Fill="{Binding SetBrush}" Stretch="Uniform" Width="12" Height="14" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{Binding SetName}" Classes="mono" FontSize="12.5" FontWeight="SemiBold"
+                             Foreground="{Binding SetBrush}" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="2" Text="{Binding SetFiles}" FontSize="12" Foreground="#5F6773" VerticalAlignment="Center" Margin="12,0" />
+                  <TextBlock Grid.Column="3" Text="{Binding SetParity}" FontSize="12.5" Foreground="{Binding SetBrush}" VerticalAlignment="Center"
+                             MinWidth="70" TextAlignment="Right" />
+                </Grid>
+              </Border>
+            </Grid>
           </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-    </ScrollViewer>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- List: one row per set -->
+    <DockPanel IsVisible="{Binding ShowList}">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,80,70,90,80,90" Margin="8,0,8,4">
+        <TextBlock Grid.Column="0" Text="Set" Classes="label" />
+        <TextBlock Grid.Column="1" Text="Kind" Classes="label" />
+        <TextBlock Grid.Column="2" Text="Files" Classes="label" HorizontalAlignment="Right" />
+        <TextBlock Grid.Column="3" Text="Data" Classes="label" HorizontalAlignment="Right" />
+        <TextBlock Grid.Column="4" Text="Block" Classes="label" HorizontalAlignment="Right" />
+        <TextBlock Grid.Column="5" Text="Parity" Classes="label" HorizontalAlignment="Right" />
+      </Grid>
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PlanRowViewModel">
+              <Border BorderBrush="#ECEEF1" BorderThickness="0,0,0,1" Padding="8,5">
+                <Grid ColumnDefinitions="*,80,70,90,80,90">
+                  <TextBlock Grid.Column="0" Text="{Binding Par2Path}" Classes="mono" FontSize="12.5" VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Par2Path}" />
+                  <TextBlock Grid.Column="1" Text="{Binding Strategy}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding Files}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="3" Text="{Binding Data}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="4" Text="{Binding Block}" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="{Binding BlockTip}" />
+                  <TextBlock Grid.Column="5" Text="{Binding Parity}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </DockPanel>
   </DockPanel>
 </Window>

@@ -39,15 +39,34 @@ public sealed partial class PlanViewModel : ObservableObject
     [ObservableProperty] private bool _hasSets;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsPerFile), nameof(Options))] private bool _isPerFolder;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private bool _exceptLargeFiles;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options), nameof(PerFolderExample), nameof(PerFileExample))] private bool _exceptLargeFiles;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _largeFileGB;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private bool _exceptLargeFolders;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options), nameof(PerFolderExample), nameof(PerFileExample))] private bool _exceptLargeFolders;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _largeFolderGB;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private bool _smallFoldersTogether;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options), nameof(PerFolderExample), nameof(PerFileExample))] private bool _smallFoldersTogether;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _smallFolderMB;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _redundancy;
 
     public ObservableCollection<PlanRowViewModel> Rows { get; } = [];
+
+    /// <summary>The plan as a file tree with a bracket per set.</summary>
+    public ObservableCollection<PlanTreeRow> TreeRows { get; } = [];
+
+    /// <summary>Folders switched away from their default state (many files: collapsed; otherwise expanded).</summary>
+    private readonly HashSet<string> _toggled = new(StringComparer.Ordinal);
+
+    /// <summary>Tree (default) or the flat list of sets.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowList))] private bool _showTree = true;
+
+    public bool ShowList
+    {
+        get => !ShowTree;
+        set => ShowTree = !value;
+    }
+
+    /// <summary>For the ⓘ examples: each strategy with the tickboxes as they are now.</summary>
+    public PlanOptions PerFolderExample => Options with { Mode = PlanMode.PerFolder };
+    public PlanOptions PerFileExample => Options with { Mode = PlanMode.PerFile };
     public string ScopeText { get; }
     public string Footnote { get; }
 
@@ -99,6 +118,14 @@ public sealed partial class PlanViewModel : ObservableObject
 
     private void Replan() => Plan = new CreatePlanner(Config, _exists).Plan(_index, _scope, Options);
 
+    private void RebuildTree() => PlanTreeBuilder.Build(TreeRows, Plan, Options, Config, _toggled, ToggleFolder);
+
+    private void ToggleFolder(string folder)
+    {
+        if (!_toggled.Remove(folder)) _toggled.Add(folder);
+        RebuildTree();
+    }
+
     partial void OnIsPerFolderChanged(bool value) => Replan();
     partial void OnExceptLargeFilesChanged(bool value) => Replan();
     partial void OnLargeFileGBChanged(decimal value) => Replan();
@@ -113,6 +140,7 @@ public sealed partial class PlanViewModel : ObservableObject
     {
         Rows.Clear();
         foreach (var s in Plan.Sets) Rows.Add(new PlanRowViewModel(s));
+        RebuildTree();
         HasSets = Plan.Sets.Count > 0;
         Totals = $"{Plan.Sets.Count:N0} sets · {Plan.FileCount:N0} files · {NodeViewModel.Bytes(Plan.DataBytes)} data · " +
                  $"{NodeViewModel.Bytes(Plan.ParityBytes)} parity ({Plan.RedundancyPercent:0.##}%)";

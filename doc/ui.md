@@ -67,20 +67,25 @@ updates as each verify ends (after creates and repairs the root is re-indexed on
 
 Opened from *Protect all unprotected*, from the detail pane, or from the context menu's *Create parity…*.
 
-- Left: two radio buttons with their tickboxes and editable limits, then redundancy:
-  - **Per folder** — ☑ except for files of [16] GB or more: a set per file · ☑ except for folders of [200] GB or
-    more: a set per file
+- Top: the title with an **ⓘ**; hovering or clicking it shows the explainer: both strategies side by side as
+  strategy diagrams (below), planned with the current tickboxes and limits.
+- Options in two compact rows, with redundancy and a *Tree / List* switch on the right:
+  - **Per folder** — ☑ except for files of [16] GB or more · ☑ except for folders of [200] GB or more
   - **Per file** — ☑ use per folder if the folder is less than [500] MB
-  - Redundancy [0.25%]
 
   The tickboxes of the other strategy are greyed out. Every change re-plans at once. Defaults come from Settings.
-- Right: the **strategy diagram**, a skeleton file list without names: folders as a glyph and a dark bar, files as a
-  light bar with a dot in their set's colour, and each par2 file as a tinted row (shield, bar in the set's colour,
-  one dot per file it covers) where it would be written. The example (a small folder, a folder with a large file,
-  an ordinary folder, a large folder) is planned with the chosen strategy and tickboxes, so each exception shows.
-  The three exception cases carry a size label from the dialog's limits (*< 500 MB*, *≥ 16 GB*, *≥ 200 GB*); the
-  diagram has no other text.
-- One row per planned set: par2 file, kind (*File* or *Folder*), files, data, block size, parity.
+- **Tree** (default): the files to protect as a tree with sizes, a folder's own files before its subfolders and
+  grouped by set. Each set gets a } bracket in its colour over its rows (a per-file set a straight stroke) leading
+  to a tinted label: shield, par2 file name, "N files" or "a set per file", parity size. Files carry a dot in their
+  set's colour; exceptions carry their size label (*≥ 16 GB*, *≥ 200 GB*, *< 500 MB*). Folders with more than 20
+  files start collapsed (one row, with the bracket when their files make one set: "· 23 files", or "· 23 files in
+  23 sets"); ▸/▾ toggles them.
+- **List:** one row per planned set: par2 file, kind (*File* or *Folder*), files, data, block size, parity.
+- **Strategy diagram** (explainer and Settings): a skeleton file list without names: folders as a glyph and a dark
+  bar, files as a light bar with a dot in their set's colour, and each par2 file as a tinted row (shield, bar in the
+  set's colour, one dot per file it covers) where it would be written. The example (a small folder, a folder with a
+  large file, an ordinary folder, a large folder) is planned by the real planner, so each exception shows. The three
+  exception cases carry a size label from the dialog's limits; the diagram has no other text.
 - Footer: block and recovery-file settings; totals (sets, files, data, parity at N%); *Cancel*, *Create N sets*.
 - Free space is checked when *Create* is pressed ("not enough free space: N short").
 
