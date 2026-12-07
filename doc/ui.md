@@ -80,6 +80,8 @@ Opened from *Protect all unprotected*, from the detail pane, or from the context
   set's colour; exceptions carry their size label (*≥ 16 GB*, *≥ 200 GB*, *< 500 MB*). Folders with more than 20
   files start collapsed (one row, with the bracket when their files make one set: "· 23 files", or "· 23 files in
   23 sets"); ▸/▾ toggles them.
+- In *Per file* mode file rows get no stroke or label of their own (a grey dot); every folder row instead shows
+  "N sets" and the parity for everything below it. A folder grouped by the < 500 MB rule keeps its bracket.
 - **List:** one row per planned set: par2 file, kind (*File* or *Folder*), files, data, block size, parity.
 - **Strategy diagram** (explainer and Settings): a skeleton file list without names: folders as a glyph and a dark
   bar, files as a light bar with a dot in their set's colour, and each par2 file as a tinted row (shield, bar in the

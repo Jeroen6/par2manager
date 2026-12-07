@@ -116,6 +116,10 @@
               </StackPanel>
               <TextBlock Grid.Column="1" Text="{Binding Size}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12.5" Foreground="#4A525E" />
               <c:BracketCell Grid.Column="2" Part="{Binding Bracket}" Brush="{Binding SetBrush}" IsLabel="{Binding IsLabel}" Margin="8,0,0,0" />
+              <Grid Grid.Column="3" IsVisible="{Binding HasSummary}" ColumnDefinitions="*,Auto" Margin="8,0">
+                <TextBlock Text="{Binding Summary}" FontSize="12" Foreground="#5F6773" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding SummaryParity}" FontSize="12.5" Foreground="#5F6773" VerticalAlignment="Center" />
+              </Grid>
               <Border Grid.Column="3" IsVisible="{Binding IsLabel}" Background="{Binding SetTint}" CornerRadius="4" Margin="0,2">
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="8,0">
                   <Path Data="M0,-7 L6,-4.8 L6,0.4 C6,4.3 3,6.4 0,7.7 C-3,6.4 -6,4.3 -6,0.4 L-6,-4.8 Z M0,-3.4 V3.4 M-3.4,0 H3.4"

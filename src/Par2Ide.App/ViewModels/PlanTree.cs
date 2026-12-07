@@ -35,6 +35,11 @@ public sealed partial class PlanTreeRow : ObservableObject
     public string SetParity { get; init; } = "";
     public IBrush? SetTint { get; init; }
 
+    /// <summary>Per file mode, on folders: "12 sets" for everything below, with its parity.</summary>
+    public string Summary { get; init; } = "";
+    public string SummaryParity { get; init; } = "";
+    public bool HasSummary => Summary.Length > 0;
+
     public bool CanExpand { get; init; }
     public bool IsExpanded { get; init; }
     public string Glyph => !CanExpand ? "" : IsExpanded ? "▾" : "▸";
@@ -55,6 +60,8 @@ public sealed partial class PlanTreeRow : ObservableObject
 public static class PlanTreeBuilder
 {
     public const int CollapseAbove = 20;
+
+    private static readonly IBrush Neutral = new SolidColorBrush(Color.Parse("#8A929C"));
 
     public static readonly IBrush[] Palette =
         new[] { "#1565C0", "#2E7D32", "#C62828", "#8A5300", "#6A1B9A", "#00838F", "#AD1457", "#4E5B31", "#5D4037", "#283593" }
@@ -80,6 +87,18 @@ public static class PlanTreeBuilder
                 var parent = RootIndexer.DirName(d);
                 (subs.TryGetValue(parent, out var s) ? s : subs[parent] = new SortedSet<string>(StringComparer.OrdinalIgnoreCase)).Add(d);
             }
+        }
+
+        // Per file mode: a folder row sums up the sets below it instead of a stroke per file.
+        bool perFile = options.Mode == PlanMode.PerFile;
+        var below = new Dictionary<string, HashSet<int>>(StringComparer.Ordinal);
+        foreach (var (path, (_, index)) in setOf)
+            for (var d = RootIndexer.DirName(path); d.Length > 0; d = RootIndexer.DirName(d))
+                (below.TryGetValue(d, out var b) ? b : below[d] = []).Add(index);
+        (string Summary, string Parity) Sum(string dir)
+        {
+            if (!perFile || !below.TryGetValue(dir, out var b)) return ("", "");
+            return (b.Count == 1 ? "1 set" : $"{b.Count:N0} sets", NodeViewModel.Bytes(b.Sum(i => plan.Sets[i].ParityBytes)));
         }
 
         string Tag(FsFile f, PlannedSet set) =>
@@ -112,8 +131,11 @@ public static class PlanTreeBuilder
                     for (int r = 0; r < list.Count; r++)
                     {
                         var f = list[r];
-                        rows.Add(Row(depth, false, RootIndexer.FileName(f.RelPath), NodeViewModel.Bytes(f.Size), Tag(f, set),
-                            set, index, list.Count, r, ""));
+                        rows.Add(perFile && set.Strategy == PlannedStrategy.PerFile
+                            ? new PlanTreeRow { Depth = depth, IsFolder = false, Name = RootIndexer.FileName(f.RelPath),
+                                Size = NodeViewModel.Bytes(f.Size), Tag = Tag(f, set), Dot = Neutral }
+                            : Row(depth, false, RootIndexer.FileName(f.RelPath), NodeViewModel.Bytes(f.Size), Tag(f, set),
+                                set, index, list.Count, r, ""));
                     }
                 }
             }
@@ -125,11 +147,12 @@ public static class PlanTreeBuilder
                 // "toggled" holds the folders the user switched away from their default state.
                 bool expanded = collapsedByDefault ? toggled.Contains(sub) : !toggled.Contains(sub);
                 var name = RootIndexer.FileName(sub);
+                var (summary, summaryParity) = Sum(sub);
                 if (expanded || fileCount == 0)
                 {
                     rows.Add(new PlanTreeRow
                     {
-                        Depth = depth, IsFolder = true, Name = name, Tag = FolderTag(sub),
+                        Depth = depth, IsFolder = true, Name = name, Tag = FolderTag(sub), Summary = summary, SummaryParity = summaryParity,
                         CanExpand = true, IsExpanded = true, OnToggle = () => toggle(sub),
                     });
                     Emit(sub, depth + 1);
@@ -138,13 +161,15 @@ public static class PlanTreeBuilder
                 // Collapsed: one row for the folder's own files; a bracket when they make one set.
                 var sets = subFiles!.Select(f => setOf[f.RelPath]).DistinctBy(s => s.Index).ToList();
                 long bytes = subFiles!.Sum(f => f.Size);
-                var note = fileCount == 1 ? "· 1 file" : sets.Count == 1 ? $"· {fileCount:N0} files" : $"· {fileCount:N0} files in {sets.Count:N0} sets";
-                rows.Add(sets.Count == 1
+                var note = fileCount == 1 ? "· 1 file" : sets.Count == 1 || perFile ? $"· {fileCount:N0} files" : $"· {fileCount:N0} files in {sets.Count:N0} sets";
+                bool oneBracket = sets.Count == 1 && !(perFile && sets[0].Set.Strategy == PlannedStrategy.PerFile);
+                rows.Add(oneBracket
                     ? Row(depth, true, name, NodeViewModel.Bytes(bytes), FolderTag(sub), sets[0].Set, sets[0].Index, 1, 0, note,
                         canExpand: true, onToggle: () => toggle(sub))
                     : new PlanTreeRow
                     {
                         Depth = depth, IsFolder = true, Name = name, Size = NodeViewModel.Bytes(bytes), Note = note, Tag = FolderTag(sub),
+                        Summary = summary, SummaryParity = summaryParity,
                         CanExpand = true, IsExpanded = false, OnToggle = () => toggle(sub),
                     });
             }
