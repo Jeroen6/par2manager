@@ -15,7 +15,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        RootTitleText.AddHandler(Gestures.DoubleTappedEvent, RootTitleDoubleTapped, RoutingStrategies.Bubble, handledEventsToo: true);
+        RootTitleText.AddHandler(InputElement.DoubleTappedEvent, RootTitleDoubleTapped, RoutingStrategies.Bubble, handledEventsToo: true);
         JobsPanel.Height = Settings.Load().JobsPanelHeight;
         // The grip resizes the jobs panel: dragging up makes it taller. Kept between 90 px and all but 200 px of
         // the window, and remembered.
