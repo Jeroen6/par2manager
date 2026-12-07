@@ -32,19 +32,29 @@ public sealed class StrategyDiagram : Control
 
     private const double RowHeight = 19, Pad = 10, Indent = 16;
 
+    private const long MB = 1L << 20, GB = 1L << 30;
+
     /// <summary>
-    /// The example tree, sized from the root's Auto limits so each rule shows: file1 is just over the merge target
-    /// (a set of its own), file2 is over the large-file limit (a set of its own), the subfolders are small (packed).
+    /// The example: a small folder (folder1), a folder with a large file (folder2), an ordinary folder (folder2.1) and
+    /// a large folder of files that are not large on their own (folder2.2). Planned with fixed limits (16 GB files,
+    /// 40 GB folders, 500 MB small folders) so every tickbox shows its effect in a few rows; the strategy and the
+    /// tickboxes come from the dialog.
     /// </summary>
-    private static (string Path, long Size)[] Example(RootConfig c) =>
+    private static readonly (string Path, long Size)[] Example =
     [
-        ("folder1/file1", c.MergeTargetBytes + c.MergeTargetBytes / 4),
-        ("folder2/file2", c.LargeFileBytes + c.LargeFileBytes / 4),
-        ("folder2/folder2.1/file2.1.a", c.MergeTargetBytes / 10),
-        ("folder2/folder2.1/file2.1.b", c.MergeTargetBytes / 10),
-        ("folder2/folder2.2/file2.2.a", c.MergeTargetBytes / 10),
-        ("folder2/folder2.2/file2.2.b", c.MergeTargetBytes / 10),
+        ("folder1/file1.a", 100 * MB),
+        ("folder1/file1.b", 100 * MB),
+        ("folder2/file2.a", 20 * GB),
+        ("folder2/file2.b", 300 * MB),
+        ("folder2/folder2.1/file2.1.a", 2 * GB),
+        ("folder2/folder2.1/file2.1.b", 2 * GB),
+        ("folder2/folder2.2/file2.2.a", 15 * GB),
+        ("folder2/folder2.2/file2.2.b", 15 * GB),
+        ("folder2/folder2.2/file2.2.c", 15 * GB),
     ];
+
+    private static RootConfig ExampleLimits(RootConfig c) =>
+        c with { LargeFileBytes = 16 * GB, LargeFolderBytes = 40 * GB, SmallFolderBytes = 500 * MB };
 
     private static readonly IBrush[] Palette =
         new[] { "#1565C0", "#2E7D32", "#C62828", "#8A5300", "#6A1B9A", "#00838F", "#AD1457", "#4E5B31", "#5D4037", "#283593" }
@@ -137,7 +147,7 @@ public sealed class StrategyDiagram : Control
     {
         _lines = [];
         if (Options is not { } options || Config is not { } config) return;
-        var example = Example(config);
+        var example = Example;
         var index = new RootIndex
         {
             RootPath = "root",
@@ -147,9 +157,7 @@ public sealed class StrategyDiagram : Control
             UnreadablePar2Files = [],
             Excluded = new HashSet<string>(),
         };
-        // The real root's folder rules do not apply to the example.
-        var plan = new CreatePlanner(config with { FolderRules = [] }) { MemoryBudgetMB = 1024 }
-            .Plan(index, "", options with { FollowFolderRules = false });
+        var plan = new CreatePlanner(ExampleLimits(config)) { MemoryBudgetMB = 1024 }.Plan(index, "", options);
 
         var brushOf = new Dictionary<PlannedSet, IBrush>();
         for (int i = 0; i < plan.Sets.Count; i++) brushOf[plan.Sets[i]] = Palette[i % Palette.Length];

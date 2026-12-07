@@ -233,7 +233,7 @@ public sealed class OperationsTests
         StringAssert.Contains(repair.Result, "photos/b.jpg");
 
         File.WriteAllBytes(P("photos/new.bin"), new byte[50_000]);
-        var plan = new CreatePlanner(paride.Config).Plan(paride.Index(), "photos/new.bin");
+        var plan = new CreatePlanner(paride.Config).Plan(paride.Index(), "photos/new.bin", PlanMode.PerFile);
         var create = queue.Create(paride, _engine!, plan.Sets.Single(), plan);
         await queue.WhenIdleAsync();
         Assert.AreEqual(JobState.Succeeded, create.State, create.Result);
@@ -247,7 +247,7 @@ public sealed class OperationsTests
         new Random(2).NextBytes(bytes);
         File.WriteAllBytes(P("photos/big.bin"), bytes);
         using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());
-        var plan = new CreatePlanner(paride.Config).Plan(paride.Index(), "photos/big.bin");
+        var plan = new CreatePlanner(paride.Config).Plan(paride.Index(), "photos/big.bin", PlanMode.PerFile);
         using var queue = new JobQueue(() => 1);
         var seen = new System.Collections.Concurrent.ConcurrentQueue<(JobState State, string Phase, double Percent)>();
         queue.Changed += j => seen.Enqueue((j.State, j.Phase, j.Percent));

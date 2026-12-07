@@ -1,6 +1,4 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using Par2Ide.Core.Catalog;
 using Par2Ide.Core.Planning;
 
@@ -20,15 +18,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         RootTitle = rootTitle;
         _redundancy = (decimal)config.RedundancyPercent;
         _blocks = config.SourceBlocksPerFile;
-        foreach (var r in config.FolderRules) Rules.Add(new FolderRuleViewModel(r, Rules.Remove));
         _recoveryFiles = config.RecoveryFileCount;
         _uniform = config.UniformRecoveryFiles;
-        _strategy = StrategyChoice.For(config.DefaultStrategy);
-        _depth = config.SubfolderDepth;
-        _mergeMB = Math.Round(config.MergeTargetBytes / MB);
-        _perFileGB = Math.Round(config.PerFileFolderBytes / GB, 1);
+        _strategy = StrategyChoice.For(config.CreateStrategy);
+        _exceptLargeFiles = config.ExceptLargeFiles;
         _largeFileGB = Math.Round(config.LargeFileBytes / GB, 1);
-        _capFiles = config.FolderSetMaxFiles;
+        _exceptLargeFolders = config.ExceptLargeFolders;
+        _largeFolderGB = Math.Round(config.LargeFolderBytes / GB, 1);
+        _smallFoldersTogether = config.SmallFoldersTogether;
+        _smallFolderMB = Math.Round(config.SmallFolderBytes / MB);
         _verifyDays = config.VerifyIntervalDays;
         _media = config.Media;
         _parallel = config.ParallelJobs?.ToString() ?? "Auto";
@@ -71,17 +69,19 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         RedundancyPercent = (double)Redundancy,
         SourceBlocksPerFile = (int)Blocks,
-        MergeTargetBytes = (long)(MergeMB * MB),
-        PerFileFolderBytes = (long)(PerFileGB * GB),
         LargeFileBytes = (long)(LargeFileGB * GB),
-        FolderSetMaxFiles = (int)CapFiles,
-        FolderRules = [],
+        LargeFolderBytes = (long)(LargeFolderGB * GB),
+        SmallFolderBytes = (long)(SmallFolderMB * MB),
     };
 
     /// <summary>For the diagram.</summary>
-    public PlanOptions Options => new() { Mode = Strategy.Mode, Depth = (int)Depth };
-
-    public ObservableCollection<FolderRuleViewModel> Rules { get; } = [];
+    public PlanOptions Options => new()
+    {
+        Mode = Strategy.Mode,
+        ExceptLargeFiles = ExceptLargeFiles,
+        ExceptLargeFolders = ExceptLargeFolders,
+        SmallFoldersTogether = SmallFoldersTogether,
+    };
 
     public string FilesHint => RecoveryFiles <= 1
         ? "Each set: one small index file (name.par2) and one recovery file (name.vol00+NN.par2). Fewest files on disk."
@@ -90,16 +90,15 @@ public sealed partial class SettingsViewModel : ObservableObject
             : $"Each set: the index file and {RecoveryFiles:0} recovery files of doubling size (par2's default), so a small repair needs only a small file.";
 
     // Sets
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsPerSubfolder), nameof(IsAuto), nameof(Options))] private StrategyChoice _strategy;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private decimal _depth;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _mergeMB;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _perFileGB;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private StrategyChoice _strategy;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private bool _exceptLargeFiles;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _largeFileGB;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _capFiles;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private bool _exceptLargeFolders;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _largeFolderGB;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Options))] private bool _smallFoldersTogether;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Config))] private decimal _smallFolderMB;
 
     public IReadOnlyList<StrategyChoice> Strategies => StrategyChoice.All;
-    public bool IsPerSubfolder => Strategy.Mode == PlanMode.PerSubfolder;
-    public bool IsAuto => Strategy.Mode == PlanMode.Auto;
 
     // Verification
     [ObservableProperty] private decimal _verifyDays;
@@ -116,31 +115,19 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         RedundancyPercent = (double)Redundancy,
         SourceBlocksPerFile = (int)Blocks,
-        FolderRules = Rules.Select(r => r.Rule).ToList(),
         RecoveryFileCount = (int)RecoveryFiles,
         UniformRecoveryFiles = Uniform,
-        DefaultStrategy = Strategy.Mode,
-        SubfolderDepth = (int)Depth,
-        MergeTargetBytes = (long)(MergeMB * MB),
-        PerFileFolderBytes = (long)(PerFileGB * GB),
+        CreateStrategy = Strategy.Mode,
+        ExceptLargeFiles = ExceptLargeFiles,
         LargeFileBytes = (long)(LargeFileGB * GB),
-        FolderSetMaxFiles = (int)CapFiles,
+        ExceptLargeFolders = ExceptLargeFolders,
+        LargeFolderBytes = (long)(LargeFolderGB * GB),
+        SmallFoldersTogether = SmallFoldersTogether,
+        SmallFolderBytes = (long)(SmallFolderMB * MB),
         VerifyIntervalDays = (int)VerifyDays,
         Media = Media,
         ParallelJobs = int.TryParse(Parallel, out var n) ? n : null,
         ExcludedNames = Excluded.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
     };
-}
-
-public sealed partial class FolderRuleViewModel(FolderRule rule, Func<FolderRuleViewModel, bool> remove)
-{
-    public FolderRule Rule { get; } = rule;
-    public string Path => Rule.Path;
-
-    public string Text => StrategyChoice.For(Rule.Mode).Label.Split(':')[0] +
-                          (Rule.Mode == PlanMode.PerSubfolder ? $", depth {Rule.Depth}" : "");
-
-    [RelayCommand]
-    private void Remove() => remove(this);
 }

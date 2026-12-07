@@ -65,21 +65,21 @@ updates as each verify ends (after creates and repairs the root is re-indexed on
 
 ## Create parity: plan preview
 
-Opened from *Protect all unprotected*, from the detail pane, or from the context menu's *Create parity ▸ Auto /
-Per folder / Per subfolder / Per file*.
+Opened from *Protect all unprotected*, from the detail pane, or from the context menu's *Create parity…*.
 
-- Top: *Strategy* (with a one-line explanation), *Depth* for per subfolder, *Redundancy* (from Settings, changeable
-  for this plan, in 0.25% steps), *Follow the strategies remembered
-  for …* (when folder rules exist below), *Remember this strategy for <folder>* (or *Make this the default* at the
-  root). Every change re-plans at once.
-- **Strategy diagram** beside them: the planner runs on a small example tree with the root's settings, drawn as a
-  skeleton file list without names: folders as a glyph and a dark bar, files as a light bar with a dot in their
-  set's colour, and each par2 file as a tinted row (shield, bar in the set's colour, one dot per file it covers)
-  where it would be written — after the file for a per-file set, at the end of the folder for a folder set. The
-  example is sized from Auto's limits, so its three rules show.
-- One row per planned set: par2 file, kind (*File*, *Folder*, *Folders* for a multi-folder set), files, data, parity,
-  and *Regroup ▸ Split per file / per folder / per subfolder*; regrouped rows are marked.
-- Footer: cap and recovery files from Settings; totals (sets, files, data, parity at N%); *Cancel*, *Create N sets*.
+- Left: two radio buttons with their tickboxes and editable limits, then redundancy:
+  - **Per folder** — ☑ except for files of [16] GB or more: a set per file · ☑ except for folders of [200] GB or
+    more: a set per file
+  - **Per file** — ☑ use per folder if the folder is less than [500] MB
+  - Redundancy [0.25%]
+
+  The tickboxes of the other strategy are greyed out. Every change re-plans at once. Defaults come from Settings.
+- Right: the **strategy diagram**, a skeleton file list without names: folders as a glyph and a dark bar, files as a
+  light bar with a dot in their set's colour, and each par2 file as a tinted row (shield, bar in the set's colour,
+  one dot per file it covers) where it would be written. The example (a small folder, a folder with a large file,
+  an ordinary folder, a large folder) is planned with the chosen strategy and tickboxes, so each exception shows.
+- One row per planned set: par2 file, kind (*File* or *Folder*), files, data, block size, parity.
+- Footer: block and recovery-file settings; totals (sets, files, data, parity at N%); *Cancel*, *Create N sets*.
 - Free space is checked when *Create* is pressed ("not enough free space: N short").
 
 ## Settings
@@ -88,9 +88,7 @@ Header button *Settings*. Per root, stored in `.paride/root.json` so they travel
 
 - **Protection:** redundancy, blocks per file set, recovery files per set, equal or doubling sizes; a line computes
   what they mean for a 10 GB file (block size, recovery blocks, parity size including checksums).
-- **Sets:** default strategy and depth; Auto's merge target (MB), large-file size and folder limit (GB) and files per set; with the
-  strategy diagram.
-- **Folder rules:** strategies remembered per folder, with *Remove*.
+- **Sets:** the strategy and tickboxes the create dialog starts with, with their limits; with the strategy diagram.
 - **Verification:** verify again after N days, medium, parallel verifies.
 - **Never needs parity:** exclusion patterns, one per line. Saving re-indexes when they changed.
 

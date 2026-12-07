@@ -24,20 +24,26 @@ public sealed record RootConfig
 
     public StorageMedia Media { get; init; } = StorageMedia.Unknown;
 
+    /// <summary>The strategy the create dialog starts with: per folder or per file. (A new key: older roots saved
+    /// "Auto" or "PerSubfolder" under <c>defaultStrategy</c>, which is ignored now.)</summary>
+    public PlanMode CreateStrategy { get; init; } = PlanMode.PerFolder;
 
+    /// <summary>Per folder, ticked by default: files of <see cref="LargeFileBytes"/> or more get a set of their own.</summary>
+    public bool ExceptLargeFiles { get; init; } = true;
 
-    /// <summary>Auto: small folders are packed together until a set reaches this size.</summary>
-    public long MergeTargetBytes { get; init; } = 512L * 1024 * 1024;
-
-    /// <summary>Auto: a file of this size or more gets a set of its own; the rest of its folder stays a folder set.</summary>
     public long LargeFileBytes { get; init; } = 16L * 1024 * 1024 * 1024;
 
-    /// <summary>Auto: a folder whose own files add up to more than this gets a set per file (a season of REMUX
-    /// episodes); also the most Auto packs into one set.</summary>
-    public long PerFileFolderBytes { get; init; } = 200L * 1024 * 1024 * 1024;
+    /// <summary>Per folder, ticked by default: a folder whose own files add up to <see cref="LargeFolderBytes"/> or
+    /// more gets a set per file (one set over hundreds of gigabytes is slow to compute and verify).</summary>
+    public bool ExceptLargeFolders { get; init; } = true;
 
-    /// <summary>Auto: the most files it packs into one set.</summary>
-    public int FolderSetMaxFiles { get; init; } = 10_000;
+    public long LargeFolderBytes { get; init; } = 200L * 1024 * 1024 * 1024;
+
+    /// <summary>Per file, ticked by default: a folder whose own files add up to less than
+    /// <see cref="SmallFolderBytes"/> gets one set instead of a set per file.</summary>
+    public bool SmallFoldersTogether { get; init; } = true;
+
+    public long SmallFolderBytes { get; init; } = 500L * 1024 * 1024;
 
     /// <summary>
     /// Recovery data as a share of the data; may be a fraction. Bitrot damages a few blocks at a time, so with many
@@ -59,13 +65,6 @@ public sealed record RootConfig
     /// <summary>With several recovery files: equal sizes (true) or doubling sizes, par2's default (false).</summary>
     public bool UniformRecoveryFiles { get; init; } = true;
 
-    /// <summary>The strategy the create preview starts with.</summary>
-    public PlanMode DefaultStrategy { get; init; } = PlanMode.Auto;
-
-    /// <summary>For the per-subfolder strategy: 1 = direct subfolders.</summary>
-    public int SubfolderDepth { get; init; } = 1;
-
-
     /// <summary>A set not verified for this long counts as overdue.</summary>
     public int VerifyIntervalDays { get; init; } = 90;
 
@@ -83,12 +82,6 @@ public sealed record RootConfig
     /// relative to the root (<c>Videos/*.txt</c>). Case-insensitive.
     /// </summary>
     public IReadOnlyList<string> ExcludedNames { get; init; } = ["Thumbs.db", "desktop.ini", ".DS_Store"];
-
-    /// <summary>
-    /// Strategies remembered per folder ("Movies": per subfolder; "Series": per subfolder, depth 2). A plan of a folder
-    /// at or above a rule groups that rule's subtree by the rule.
-    /// </summary>
-    public IReadOnlyList<FolderRule> FolderRules { get; init; } = [];
 
     internal static readonly JsonSerializerOptions Json = new()
     {
@@ -108,10 +101,4 @@ public sealed record RootConfig
         File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
         File.Move(tmp, path, overwrite: true);
     }
-}
-
-/// <summary>A strategy remembered for one folder (relative to the root, '/' separators).</summary>
-public sealed record FolderRule(string Path, PlanMode Mode, int Depth = 1)
-{
-    public PlanOptions Options => new() { Mode = Mode, Depth = Depth };
 }

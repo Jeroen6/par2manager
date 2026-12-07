@@ -145,12 +145,7 @@
             <ContextMenu>
               <MenuItem Header="Verify" Command="{Binding VerifySelectedCommand}" IsEnabled="{Binding MenuCanVerify}" />
               <MenuItem Header="Repair…" Command="{Binding RepairSelectedCommand}" IsEnabled="{Binding MenuCanRepair}" />
-              <MenuItem Header="Create parity" IsEnabled="{Binding MenuCanCreate}">
-                <MenuItem Header="Auto: merge folders up to the cap…" Command="{Binding CreateWithCommand}" CommandParameter="Auto" />
-                <MenuItem Header="Per folder…" Command="{Binding CreateWithCommand}" CommandParameter="PerFolder" />
-                <MenuItem Header="Per subfolder…" Command="{Binding CreateWithCommand}" CommandParameter="PerSubfolder" />
-                <MenuItem Header="Per file…" Command="{Binding CreateWithCommand}" CommandParameter="PerFile" />
-              </MenuItem>
+              <MenuItem Header="Create parity…" Command="{Binding CreateSelectedCommand}" IsEnabled="{Binding MenuCanCreate}" />
               <Separator />
               <MenuItem Header="Expand all below" Command="{Binding ExpandAllCommand}" />
               <MenuItem Header="Collapse all below" Command="{Binding CollapseAllCommand}" />

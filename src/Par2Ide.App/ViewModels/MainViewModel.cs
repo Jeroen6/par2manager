@@ -184,25 +184,6 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private Task CreateSelected() => Selected is { CanCreate: true } n ? CreateParity(n.RelPath) : Task.CompletedTask;
 
-    /// <summary>Context menu: Create parity ▸ a strategy (Auto, PerFolder, PerSubfolder, PerFile).</summary>
-    [RelayCommand]
-    private Task CreateWith(string mode) =>
-        Selected is { CanCreate: true } n && Enum.TryParse<PlanMode>(mode, out var m) ? CreateParity(n.RelPath, m) : Task.CompletedTask;
-
-    /// <summary>Saves a strategy as the root's default ("") or as a folder rule, replacing an earlier one.</summary>
-    private void RememberStrategy(string folder, PlanOptions o)
-    {
-        var c = _paride!.Config;
-        _paride.UpdateConfig(folder.Length == 0
-            ? c with { DefaultStrategy = o.Mode, SubfolderDepth = o.Depth }
-            : c with
-            {
-                FolderRules = c.FolderRules.Where(r => r.Path != folder)
-                    .Append(new FolderRule(folder, o.Mode, o.Depth))
-                    .OrderBy(r => r.Path, StringComparer.Ordinal).ToList(),
-            });
-    }
-
     [RelayCommand]
     private async Task OpenSettings()
     {
@@ -263,15 +244,13 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>Plans (with the preview), then queues a create per planned set.</summary>
-    private async Task CreateParity(string relPath, PlanMode? mode = null)
+    private async Task CreateParity(string relPath)
     {
         if (Ready() is not { } engine) return;
         var config = _paride!.Config;
         bool Exists(string rel) => File.Exists(Path.Combine(_paride.RootPath, rel));
-        var scopeFolder = _index!.Files.ContainsKey(relPath) ? RootIndexer.DirName(relPath) : relPath;
-        var options = new CreatePlanner(config, Exists).OptionsFor(scopeFolder); // the folder's rule, else the default
-        if (mode is { } m) options = options with { Mode = m };
-        if (!_index.Uncovered.Any(f => relPath.Length == 0 || f.RelPath == relPath || f.RelPath.StartsWith(relPath + "/", StringComparison.Ordinal)))
+        var options = PlanOptions.From(config);
+        if (!_index!.Uncovered.Any(f => relPath.Length == 0 || f.RelPath == relPath || f.RelPath.StartsWith(relPath + "/", StringComparison.Ordinal)))
         {
             Status = "Every file here already has parity.";
             return;
@@ -282,7 +261,6 @@ public sealed partial class MainViewModel : ObservableObject
             var preview = new PlanViewModel(_index, relPath, config, Exists, options, Media.ToString());
             plan = await ConfirmPlan(preview);
             if (plan is null) { Status = "Create cancelled."; return; }
-            if (preview is { Remember: true, ScopeFolder: { } folder }) RememberStrategy(folder, preview.Options);
         }
 
         if (new CreateService(_paride, engine).SpaceLeftAfter(plan) is < 0 and var left)

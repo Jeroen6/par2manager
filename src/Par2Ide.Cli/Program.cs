@@ -17,8 +17,9 @@ internal static class Program
           par2ide repair <root> [path]               repair damaged sets covering path
           par2ide plan <root> [path] [strategy]          show the sets create would write
           par2ide create <root> [path] [strategy] [--yes] create parity for files without it
-            strategy: --auto | --per-folder | --per-subfolder[=depth] | --per-file (--per-subfolder=0: one set);
-            default: the folder's remembered rule, else the root's setting; --no-rules ignores rules of subfolders
+            strategy: --per-folder | --per-file (default: the root's setting), with the exceptions ticked as in
+            the root's settings; untick with --no-large-files, --no-large-folders (per folder), --no-small-folders
+            (per file)
           par2ide config <root> [--media hdd|ssd|network|unknown] [--verify-days N]
         """;
 
@@ -156,15 +157,14 @@ internal static class Program
     {
         var path = opts.FirstOrDefault(o => !o.StartsWith("--", StringComparison.Ordinal)) ?? "";
         using var paride = ParideFolder.Open(root, Factory());
-        var options = new CreatePlanner(paride.Config).OptionsFor(RelPath(root, path)); // folder rule, else the default
+        var options = PlanOptions.From(paride.Config);
         foreach (var o in opts)
         {
-            if (o == "--auto") options = options with { Mode = PlanMode.Auto };
-            else if (o == "--per-file") options = options with { Mode = PlanMode.PerFile };
+            if (o == "--per-file") options = options with { Mode = PlanMode.PerFile };
             else if (o == "--per-folder") options = options with { Mode = PlanMode.PerFolder };
-            else if (o.StartsWith("--per-subfolder", StringComparison.Ordinal))
-                options = options with { Mode = PlanMode.PerSubfolder, Depth = o.Contains('=') ? int.Parse(o[(o.IndexOf('=') + 1)..]) : options.Depth };
-            else if (o == "--no-rules") options = options with { FollowFolderRules = false };
+            else if (o == "--no-large-files") options = options with { ExceptLargeFiles = false };
+            else if (o == "--no-large-folders") options = options with { ExceptLargeFolders = false };
+            else if (o == "--no-small-folders") options = options with { SmallFoldersTogether = false };
         }
         var index = paride.Index();
         var planner = new CreatePlanner(paride.Config, rel => File.Exists(Path.Combine(paride.RootPath, rel)));

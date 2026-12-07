@@ -13,11 +13,11 @@ verify or repair on demand.
 | Index existing PAR2 sets in any layout: per file, per folder, multi-folder | Convert a set to another strategy (file ↔ folder) |
 | Catalog in `<root>/.paride/` (SQLite + event log) | Scheduled background verification |
 | Tree with health, made and last-checked dates | Headless agent / service on Debian |
-| Create parity per node, or *auto* for everything without parity | Notifications, reports, shell integration |
-| Strategies: auto (merge target, large-file and folder limits), per folder, per subfolder, per file | Bitrot-versus-edit automatic repair |
+| Create parity per node, or for everything without parity | Notifications, reports, shell integration |
+| Strategies: per folder, per file, each with tickbox exceptions | Bitrot-versus-edit automatic repair |
 | Verify and repair a node on demand | Job history across sessions |
 | Concurrency by physical disk / server | Incremental re-index (cache parsed par2 files) |
-| Settings per root, folder rules, strategy diagrams | Dark mode (follow the system theme; health colours and diagram tuned for a dark background) |
+| Settings per root, strategy diagrams | Dark mode (follow the system theme; health colours and diagram tuned for a dark background) |
 | Job queue with progress and cancel | Estimated time per job, for the queue and for a plan (see *Planned: estimated time*) |
 | | App icon (window, taskbar, installer) |
 | | Root name in the header: selectable text; double-click opens the root in the file manager |
@@ -141,97 +141,46 @@ One state, one meaning: each has its own icon and colour (see `ui.md`). Folder s
 ## Creating parity
 
 Creation only adds sets for files no set covers yet; existing sets, including MultiPar's, are never touched.
-Every create starts with a preview of the planned sets; nothing is written until confirmed.
+Every create opens the create dialog with the planned sets; nothing is written until confirmed. It applies to the
+chosen node (a folder: every uncovered file below it) or, with *Protect all unprotected*, the whole root.
 
-| Strategy | Output | Use for |
+### Strategies
+
+Two strategies, each with exceptions as tickboxes (ticked by default; the limits are editable in the dialog and in
+*Settings*, which holds the defaults):
+
+| Strategy | Sets | Exceptions |
 | --- | --- | --- |
-| Per file | `<file>.par2` + volumes next to the file | large files; unaffected when other files change |
-| Per folder | `<Folder>.par2` + volumes in the folder, covering its uncovered small files and, up to the cap, those of its subfolders | many small files that rarely change |
+| **Per folder** (default) | one set per folder with its own files, named `<Folder>.par2` (also for a single file); subfolders get their own sets | ☑ except for files of **16 GB** or more: a set per file, the rest of the folder stays together · ☑ except for folders of **200 GB** or more: a set per file |
+| **Per file** | one set per file, `<file>.par2` | ☑ use per folder if the folder is less than **500 MB** (and holds more than one file) |
 
-Two ways to start: **per node** (choose strategy and redundancy; for a folder it applies to every uncovered file
-below) or **auto for all uncovered**.
-
-### Auto rule
-
-Bottom-up over the folders, with three limits (Settings):
-
-1. **Large file (16 GB).** A file of this size or more gets a set of its own (a 60 GB REMUX movie); the rest of its
-   folder stays together.
-2. **Folder limit (200 GB).** A folder whose own files add up to more than this gets a set per file: one set over
-   hundreds of gigabytes is slow to compute and verify. A 140 GB season of 6 GB episodes stays one set.
-3. **Merge target (512 MB).** Otherwise the folder's own files and the still-open groups of its subfolders are
-   packed in order (subfolders by name, then the folder's own files) until a set reaches 512 MB; it closes there.
-   A folder that reaches the target on its own is a set of its own, its small subfolders included. What stays below
-   the target moves up to the parent. Packing stops at the folder limit and 10,000 files per set.
-4. **Output:** one `<Folder>.par2` in the deepest folder that contains all files of the group, names relative to it
-   (a multi-folder set when they sit in subfolders); several sets in one folder are `<Folder>.part1.par2`, … A group
-   of a single file becomes a per-file set. A set at the root is named after the root folder.
-5. **Block size:** per-file sets up to *Blocks per file set* (default 32,768); folder sets the smallest multiple of 4
-   bytes (at least 4 KB) that keeps the set within 32,768 blocks.
-
-Examples: a movie folder (4 GB `.mkv`, `Subs/`) is one set; a 60 GB REMUX movie is a set of its own plus one for its
-subtitles and poster; a 140 GB season is one set; twenty 50 MB photo folders become two sets of about 500 MB.
-
-### Grouping strategies
-
-The create preview starts with the root's default strategy (*Settings*) and can switch at once; the context menu's
-*Create parity* submenu opens it with a strategy chosen. Applied to the clicked node, or the whole root:
-
-| Strategy | Sets made below the chosen folder | Typical layout |
-| --- | --- | --- |
-| **Auto** (default) | small files merged upward into as few capped folder sets as possible | mixed content |
-| **Per folder** | one set per folder holding its own files only; subfolders get their own sets, never merged | MultiPar's usual layout; albums, shoots |
-| **Per subfolder** | one set per subfolder at the chosen depth, covering its whole subtree; loose files above that depth get a set per folder | `Photos/2019/…`, one set per year; depth 2: `Music/<Artist>/<Album>` |
-| **Per file** | one set per file | videos, disk images |
-
-- **Auto** works bottom-up with two limits (Settings):
-  - **Merge target, 512 MB.** Small folders are packed together (subfolders in name order, then the folder's own
-    files) until a set reaches 512 MB; a folder that reaches it on its own is a set of its own, with its small
-    subfolders (`Subs/`). What is left below the target moves up to the parent. Several sets in one folder are
-    numbered `.part1`, `.part2`.
-  - **Large file, 16 GB / folder limit, 200 GB.** A file of 16 GB or more is a set of its own; a folder whose own
-    files exceed 200 GB gets a set per file. Auto packs at most 200 GB and 10,000 files into one set.
-  - A group of one file is a per-file set.
-- **Per folder** and **Per subfolder** are explicit groupings and keep a folder together however large: ten season
-  folders of 130 GB give ten sets. Only PAR2's own limit (32,768 blocks, so at most that many files) can split one.
-- **Depth 0** of *Per subfolder* is the chosen folder as one set.
-- **Block size of folder sets:** the smallest multiple of 4 bytes (at least 4 KB) that keeps the set within 32,768
-  blocks, found by search (each file rounds up to whole blocks): a 132 GB season gets 32,768 blocks of about 4 MB.
-- A group of one file becomes a per-file set.
-- **Per row** *Regroup ▸ Split per file / per folder / per subfolder* re-plans that row alone, relative to the
-  deepest folder holding its files; such rows are marked *regrouped*.
-- The rule replaces the earlier *large files on their own* (≥ 512 MB) and the 8 GB cap: file size alone does not
-  decide; the size of a folder does.
-- **Later:** follow the existing layout (suggest *Per folder* when most sibling folders have MultiPar per-folder
-  sets); rules per pattern (`*.mkv` per file).
-
-The cap exists because PAR2 allows at most 32,768 source blocks per set, so block size grows with set size:
-
-| Set size | Smallest possible block | Consequence |
-| --- | --- | --- |
-| 8 GB | 256 KB | fine for photos and documents |
-| 64 GB | 2 MB | a 20 KB file still takes a whole 2 MB block |
-| 1 TB | 32 MB | small files mostly padding; one flipped bit costs 32 MB of recovery |
+- A folder's "size" is the size of its own uncovered files, not its subfolders.
+- Examples: a movie folder (`movie.mkv` + subtitles) is one set; a 60 GB REMUX movie gets its own set and its
+  subtitles one more; a 140 GB season of 6 GB episodes is one set; a 250 GB folder is a set per file.
+- **PAR2's limit:** at most 32,768 source blocks per set, so a folder with more files than that is split into
+  `<Folder>.part1.par2`, `.part2`, … Nothing else splits a folder.
+- **Block size:** never below 4 KB, one disk sector. Per-file sets use up to *Blocks per file set* (default
+  32,768). Folder sets use the smallest multiple of 4 bytes that keeps the set within 32,768 blocks, found by
+  search (each file rounds up to whole blocks): a 132 GB season gets 32,768 blocks of about 4 MB.
+- A set at the root is named after the root folder (`root` for a drive).
+- Earlier designs (*Auto* with merging of small folders, *Per subfolder* with a depth, remembered folder rules,
+  per-row regrouping) were dropped as too complicated; feedback may bring other strategies back.
 
 Rules:
 
-- A per-folder set covers only uncovered files, so sets never overlap. If `<Folder>.par2` exists, the new set gets a
-  date suffix: `<Folder>.2026-12-05.par2`.
-- Skipped: `.paride`, `*.par2`, excluded names.
+- A set covers only uncovered files, so sets never overlap. If `<Folder>.par2` exists, the new set gets a date
+  suffix: `<Folder>.2026-12-05.par2`.
+- Skipped: `.paride`, `*.par2`, excluded names, empty files.
 - Defaults in `root.json`, all editable in *Settings*: redundancy 0.25%, 32,768 blocks per file set, one recovery
-  file per set, strategy auto, Auto limits 512 MB merge target / 16 GB large file / 200 GB folder / 10,000 files, verify interval 90 days.
+  file per set, per folder with both exceptions ticked (16 GB / 200 GB), per file with small folders together
+  (500 MB), verify interval 90 days.
 - **Redundancy 0.25% with 32,768 blocks:** bitrot damages a few blocks at a time, so many small blocks and a fraction
   of a percent go far: a 10 GB file gets 320 KB blocks and 82 recovery blocks (26 MB), repairing up to 82 damaged
   blocks. The recovery block count is computed by the app (at least 1) and passed as `-c`, so fractions are exact.
   The cost of many blocks is the checksum table, 20 bytes per block (640 KB at 32,768) in the index file and in every
   recovery file; the parity estimate includes it.
-- **Folder rules** (`folderRules` in `root.json`): a strategy remembered for a folder from the create preview, e.g.
-  `Movies` per subfolder (a set per movie) and `Series` per subfolder depth 2 (a set per season). A plan of a folder
-  at or above a rule groups the rule's subtree by it (optional in the preview); a folder below a rule starts from
-  it, with a per-subfolder depth reduced by the levels in between.
 - **Recovery files:** `-n` per set (1–31, default 1: an index file plus one `.vol` file, the fewest files on disk),
   equal (`-u`) or doubling sizes. Clamped to the set's recovery block count.
-- Large per-file sets use 2,000–4,000 source blocks, not the maximum (see Memory and I/O).
 - The plan is checked again before writing: a file that disappeared or changed size since planning stops that set.
 - File lists go to the engine on stdin, so a set may hold any number of files.
 - Afterwards the set is indexed with its real creation date and its files show *unverified* until the
@@ -330,4 +279,11 @@ starts. Always rounded and marked as an estimate ("about 25 min left", "about 3 
 
 - Catalog outside the root: should the choice also be a global default ("never write `.paride`")?
 - Network shares: is one writer at a time acceptable (Windows and Debian never indexing the same share at once)?
-- Default Auto limits (512 MB merge target, 16 GB large file, 200 GB folder limit): tune against a real disk.
+- Default limits (16 GB large file, 200 GB large folder, 500 MB small folder): tune against a real disk.
+
+### Review list
+
+- **Block size and disk sectors.** No block is smaller than 4 KB, one sector of a modern disk (`MinBlockSize`,
+  tested). Open: also round block sizes to a multiple of 4 KB, so that block boundaries fall on sector boundaries
+  in each file and a bad sector damages one block, not two. Costs a little more padding per file; check against
+  par2's 32,768-block limit for folder sets.
