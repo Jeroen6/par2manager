@@ -31,6 +31,34 @@
     <ProjectReference Include="..\Par2Ide.Catalog.Sqlite\Par2Ide.Catalog.Sqlite.csproj" />
   </ItemGroup>
 
+  <!-- Licences: THIRD-PARTY-NOTICES.md next to the app, and the long upstream notice files in licenses/, copied from the
+       packages so they always match the versions shipped (THIRD-PARTY-NOTICES.md lists them). -->
+  <ItemGroup>
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(NuGetPackageRoot)skiasharp.nativeassets.win32\3.119.4\THIRD-PARTY-NOTICES.txt" Link="licenses\SkiaSharp-THIRD-PARTY-NOTICES.txt"
+          CopyToOutputDirectory="PreserveNewest" Visible="false" Condition="Exists('$(NuGetPackageRoot)skiasharp.nativeassets.win32\3.119.4\THIRD-PARTY-NOTICES.txt')" />
+    <None Include="$(NuGetPackageRoot)communitytoolkit.mvvm\8.4.2\ThirdPartyNotices.txt" Link="licenses\CommunityToolkit-ThirdPartyNotices.txt"
+          CopyToOutputDirectory="PreserveNewest" Visible="false" Condition="Exists('$(NuGetPackageRoot)communitytoolkit.mvvm\8.4.2\ThirdPartyNotices.txt')" />
+  </ItemGroup>
+  <!-- Self-contained releases include the .NET runtime, so its licence and notices go with them. -->
+  <PropertyGroup>
+    <RuntimePackDir>$(NuGetPackageRoot)microsoft.netcore.app.runtime.$(RuntimeIdentifier.ToLowerInvariant())\$(BundledNETCoreAppPackageVersion)\</RuntimePackDir>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(SelfContained)' == 'true'">
+    <None Include="$(RuntimePackDir)THIRD-PARTY-NOTICES.TXT" Link="licenses\dotnet-THIRD-PARTY-NOTICES.txt"
+          CopyToOutputDirectory="PreserveNewest" Visible="false" Condition="Exists('$(RuntimePackDir)THIRD-PARTY-NOTICES.TXT')" />
+    <None Include="$(RuntimePackDir)LICENSE.TXT" Link="licenses\dotnet-LICENSE.txt"
+          CopyToOutputDirectory="PreserveNewest" Visible="false" Condition="Exists('$(RuntimePackDir)LICENSE.TXT')" />
+  </ItemGroup>
+
+  <!-- A package update moves these paths: warn instead of silently shipping without the notices. -->
+  <Target Name="CheckLicenceFiles" BeforeTargets="Build">
+    <Warning Condition="!Exists('$(NuGetPackageRoot)skiasharp.nativeassets.win32\3.119.4\THIRD-PARTY-NOTICES.txt')"
+             Text="SkiaSharp notices not found: update the version in Par2Ide.App.csproj and THIRD-PARTY-NOTICES.md." />
+    <Warning Condition="!Exists('$(NuGetPackageRoot)communitytoolkit.mvvm\8.4.2\ThirdPartyNotices.txt')"
+             Text="CommunityToolkit notices not found: update the version in Par2Ide.App.csproj and THIRD-PARTY-NOTICES.md." />
+  </Target>
+
   <!-- Ship the engine next to the app: builds it from external/ when needed, copies tools/par2/<platform>/. -->
   <Import Project="..\..\tools\par2.targets" />
   <ItemGroup>

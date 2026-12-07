@@ -107,3 +107,11 @@ Folders show the worst state below them (damaged > missing parity > dirty > inta
 - [x] Desktop app: tree with health, detail pane, verify / repair / create with plan preview
 - [ ] Incremental re-index (cache parsed par2 files by size + mtime)
 - [ ] Repair screen with block map; scheduled verification; several roots
+
+## Licences
+
+Par2 IDE's own licence is still to be chosen (likely MIT); until a `LICENSE` file is added, all rights are reserved.
+The components it uses are listed, with their licence texts, in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md):
+all permissive (MIT, BSD, Apache-2.0, OFL for the Inter font, public domain), except the par2 engine,
+par2cmdline-turbo, which is GPL-2.0-or-later and runs as a separate program. Builds put `THIRD-PARTY-NOTICES.md` next
+to the app and the longer upstream notice files in `licenses/`.
