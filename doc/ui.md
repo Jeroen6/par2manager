@@ -5,6 +5,14 @@ Mock-ups: (link removed) (*Tree view* is the current direction; the
 
 ## Principles
 
+- **Light and dark:** the app follows the system theme. Surfaces, lines and text are theme resources (`App.axaml`);
+  colours drawn in code (health icons, set colours, diagrams, job states) have a lighter dark variant
+  (`ThemeColors.cs`), so dots, strokes and coloured text stay readable. Health icons keep their white glyphs, so
+  their dark fills stay mid-tone. Switching the system theme re-colours open windows.
+- **App icon:** a teal shield holding a grid of data blocks, one hit by bitrot (amber), above a row of parity blocks
+  (`src/Par2Ide.App/Assets/icon.svg`; 16 and 24 px use a simpler 2×2 version, `icon-small.svg`). Used for the
+  executable, every window and the header.
+
 - **The tree shows only what needs a glance**: the node, its health, and two relative dates. Everything else
   (coverage numbers, set details, exact dates) is in the detail pane.
 - **One health icon per node**, the same everywhere. Folders show the worst state below them.
@@ -14,8 +22,9 @@ Mock-ups: (link removed) (*Tree view* is the current direction; the
 
 ## Main window: tree view
 
-- **Header:** app name, root selector (`E:\  ARCHIVE-2TB`), *Re-index*, and the primary action
-  *Protect all unprotected*.
+- **Header:** app icon and name, *Open root…*, the root name (`ARCHIVE-2TB  (E:\)`), *Settings*, *Re-index*,
+  *Verify all*, and the primary action *Protect all unprotected*. The root name is selectable text (to copy the
+  path); a double-click opens the root in the file manager.
 - **Tree:** columns *Name*, *Made*, *Checked*. Each row: expand arrow (folders), health icon, name (folders bold,
   files in monospace), made date, last-checked date. Clicking a row selects it; the arrow expands or collapses.
 - **Context menu** on a tree row (right-click selects the row first): *Verify*, *Repair…*, *Create parity…*,
@@ -61,6 +70,9 @@ updates as each verify ends (after creates and repairs the root is re-indexed on
   verify = the data scan (*Loading…* before it); create = *Computing*; repair = *Checking* 0–30%, *Solving* 30–35%,
   *Rebuilding* 35–80%, *Re-checking* 80–100%.
 - The same set is never queued twice for the same job kind.
+- **Tree updates per job:** a finished verify updates health at once; a finished create or repair re-reads the
+  folders it wrote to, so its files turn *never verified* or *intact* without waiting for the queue. The whole root
+  is re-indexed once no create or repair is left.
 - Opening another root while jobs are active asks first; closing the app cancels them.
 
 ## Create parity: plan preview

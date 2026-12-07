@@ -17,11 +17,11 @@ verify or repair on demand.
 | Strategies: per folder, per file, each with tickbox exceptions | Bitrot-versus-edit automatic repair |
 | Verify and repair a node on demand | Job history across sessions |
 | Concurrency by physical disk / server | Incremental re-index (cache parsed par2 files) |
-| Settings per root, strategy diagrams | Dark mode (follow the system theme; health colours and diagram tuned for a dark background) |
+| Settings per root, strategy diagrams | Installer and Linux desktop entry (the icon is ready) |
+| Light and dark theme (follows the system), app icon | Theme choice in the app (System / Light / Dark) |
+| Root name selectable; double-click opens the file manager | |
+| Tree updates after every finished create or repair | |
 | Job queue with progress and cancel | Estimated time per job, for the queue and for a plan (see *Planned: estimated time*) |
-| | App icon (window, taskbar, installer) |
-| | Root name in the header: selectable text; double-click opens the root in the file manager |
-| | Tree updates after every finished job (see *Planned: tree updates per job*) |
 
 ## The `.paride` folder
 
@@ -223,18 +223,19 @@ in parallel.**
 - Storage is the bottleneck on hard disks, USB and network; the engine still uses all CPU cores inside a job.
 - Indexing is light and runs regardless of queues.
 
-### Planned: tree updates per job
+### Tree updates per job
 
-Today a finished verify updates the tree at once, but a finished create or repair does not: the root is re-indexed
-only when no create or repair is left in the queue, because a full re-index of a large network share is slow. During
-a long *Protect all* the tree stays grey until the last set is done.
+A full re-index of a large network share is slow, so it runs only when no create or repair is left in the queue.
+Each finished job updates the tree on its own:
 
-- After each create: read the new set's par2 files only and add the set to the index (coverage of its files), then
-  rebuild the tree; the new set shows as *never verified* without a full scan.
-- After each repair: re-read the repaired files' size and date and the set's par2 files, and apply the verify that
-  ends the repair (already parsed) to the set.
-- A full re-index still runs once the queue has no create or repair left, to catch anything the per-job update
-  missed.
+- **Verify:** the result is recorded; the tree is redrawn.
+- **Create and repair:** the job records the folders it writes to (a create: the set's folder; a repair: the folders
+  of the set's par2 and data files). Only those folders are listed again, not their subfolders, and only the par2
+  files of sets with a par2 file there are read again; every other set is kept as it was
+  (`RootIndexer.Refresh`). A new set shows as *never verified*; a repaired file as *intact*, from the verify that
+  ends the repair.
+- The full re-index at the end catches what a refresh cannot see, such as a multi-folder set elsewhere that covers a
+  repaired file. A refresh that finishes after a full index started is dropped.
 - The selection and the expanded folders are kept, as with any rebuild.
 
 ### Planned: estimated time
