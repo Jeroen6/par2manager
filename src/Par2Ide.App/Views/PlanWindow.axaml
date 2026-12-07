@@ -86,6 +86,7 @@
       </StackPanel>
     </Border>
 
+    <Grid>
     <!-- Tree: files with a } per set and the par2 file it writes -->
     <DockPanel IsVisible="{Binding ShowTree}">
       <Grid DockPanel.Dock="Top" ColumnDefinitions="*,90,44,380" Margin="8,0,26,4">
@@ -162,5 +163,6 @@
         </ItemsControl>
       </ScrollViewer>
     </DockPanel>
+    </Grid>
   </DockPanel>
 </Window>
