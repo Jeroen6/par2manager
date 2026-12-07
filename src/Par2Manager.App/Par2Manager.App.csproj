@@ -31,9 +31,10 @@
     <ProjectReference Include="..\Par2Manager.Catalog.Sqlite\Par2Manager.Catalog.Sqlite.csproj" />
   </ItemGroup>
 
-  <!-- Licences: THIRD-PARTY-NOTICES.md next to the app, and the long upstream notice files in licenses/, copied from the
+  <!-- Licences: LICENSE (MIT) and THIRD-PARTY-NOTICES.md next to the app, and the long upstream notice files in licenses/, copied from the
        packages so they always match the versions shipped (THIRD-PARTY-NOTICES.md lists them). -->
   <ItemGroup>
+    <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <None Include="$(NuGetPackageRoot)skiasharp.nativeassets.win32\3.119.4\THIRD-PARTY-NOTICES.txt" Link="licenses\SkiaSharp-THIRD-PARTY-NOTICES.txt"
           CopyToOutputDirectory="PreserveNewest" Visible="false" Condition="Exists('$(NuGetPackageRoot)skiasharp.nativeassets.win32\3.119.4\THIRD-PARTY-NOTICES.txt')" />

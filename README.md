@@ -1,7 +1,36 @@
 # Par2 Manager
 
-Desktop tool (Windows, Debian) to index, inspect and create PAR2 parity sets under a root folder.
-Specification and design notes: [doc/](doc/README.md).
+Desktop application to manage PAR2 parity sets for large archives.  
+Easily protect your files against bitrot on subpar filesystems.
+
+This application relies on existing, proven, parity tools such as [par2cmdline-turbo](https://github.com/animetosho/par2cmdline-turbo).
+Any par2 file created by Par2 Manager is compatible with other parity tools like [QuickPar](http://www.quickpar.org.uk/).
+
+Parity files are kept in the same folder as the files they protect, or in a subfolder. Meaning they will travel to backups or other media.  
+
+> _Small note:_  
+> For now this application will create a small hidden folder `.par2manager` in the root of your archive to store its catalog and configuration.  
+> It is safe to delete this folder, but you will lose the verify history and any custom configuration, not the parity files themselves.
+
+_Yes, this was made with Claude._
+
+## Overview and Bulk Verify
+![PAR2 Manager](./doc/img/Par2-Manager.png)
+
+Get an overview of parity coverage in your archive and keep track when they are last verified.
+
+## Bulk Create
+![PAR2 Manager](./doc/img/Create-parity.png)
+
+Bulk create parity files compatible with existing parity tools like [QuickPar](http://www.quickpar.org.uk/) according to simple rules.
+
+## Repair
+![PAR2 Manager](./doc/img/Repair.png)
+
+Repair broken files.
+
+## Download and Install
+Todo, for now build from source.
 
 ## Layout
 
@@ -107,11 +136,13 @@ Folders show the worst state below them (damaged > missing parity > dirty > inta
 - [x] Desktop app: tree with health, detail pane, verify / repair / create with plan preview
 - [ ] Incremental re-index (cache parsed par2 files by size + mtime)
 - [ ] Repair screen with block map; scheduled verification; several roots
+- [ ] Deployment: Binaries, Windows installer, Linux AppImage, macOS DMG
 
 ## Licences
 
-Par2 Manager's own licence is still to be chosen (likely MIT); until a `LICENSE` file is added, all rights are reserved.
+Par2 Manager is released under the [MIT License](LICENSE).
 The components it uses are listed, with their licence texts, in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md):
 all permissive (MIT, BSD, Apache-2.0, OFL for the Inter font, public domain), except the par2 engine,
-par2cmdline-turbo, which is GPL-2.0-or-later and runs as a separate program. Builds put `THIRD-PARTY-NOTICES.md` next
+par2cmdline-turbo, which is GPL-2.0-or-later and runs as a separate program. Builds put `LICENSE` and `THIRD-PARTY-NOTICES.md` next
 to the app and the longer upstream notice files in `licenses/`.
+Full source of the par2 engine is in `external/par2cmdline-turbo/` (git subtree) as in compliance with the GPL.

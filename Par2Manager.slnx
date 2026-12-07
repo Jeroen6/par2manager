@@ -1,4 +1,14 @@
 <Solution>
+  <Folder Name="/doc/">
+    <File Path="doc/architecture.md" />
+    <File Path="doc/decisions.md" />
+    <File Path="doc/README.md" />
+    <File Path="doc/spec.md" />
+    <File Path="doc/ui.md" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="README.md" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Par2Manager.App/Par2Manager.App.csproj" />
     <Project Path="src/Par2Manager.Catalog.Sqlite/Par2Manager.Catalog.Sqlite.csproj" />
