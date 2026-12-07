@@ -1,15 +1,15 @@
-# Par2 IDE architecture
+# Par2 Manager architecture
 
 ## Projects
 
 | Project | Role | Depends on |
 | --- | --- | --- |
-| `src/Par2Ide.Core` | PAR2 packet reader, root indexer, coverage tree and health, `.paride` folder (config, event log, catalog interface), engine adapter, create planner, verify / repair / create services | .NET only |
-| `src/Par2Ide.Catalog.Sqlite` | SQLite catalog store | Core, Microsoft.Data.Sqlite |
-| `src/Par2Ide.Cli` | `par2ide` command line | Core, Catalog.Sqlite |
-| `src/Par2Ide.App` | Avalonia 12 desktop app; engine copied to `par2/` next to it | Core, Catalog.Sqlite |
-| `tests/Par2Ide.Core.Tests` | unit and integration tests | Core |
-| `tests/Par2Ide.Catalog.Sqlite.Tests` | SQLite store and recovery tests | Catalog.Sqlite |
+| `src/Par2Manager.Core` | PAR2 packet reader, root indexer, coverage tree and health, `.par2manager` folder (config, event log, catalog interface), engine adapter, create planner, verify / repair / create services | .NET only |
+| `src/Par2Manager.Catalog.Sqlite` | SQLite catalog store | Core, Microsoft.Data.Sqlite |
+| `src/Par2Manager.Cli` | `par2manager` command line | Core, Catalog.Sqlite |
+| `src/Par2Manager.App` | Avalonia 12 desktop app; engine copied to `par2/` next to it | Core, Catalog.Sqlite |
+| `tests/Par2Manager.Core.Tests` | unit and integration tests | Core |
+| `tests/Par2Manager.Catalog.Sqlite.Tests` | SQLite store and recovery tests | Catalog.Sqlite |
 | `external/par2cmdline-turbo` | PAR2 engine source, git subtree | — |
 
 Target: .NET 10. Core has no package dependencies, so it builds and tests anywhere.
@@ -42,17 +42,17 @@ possible, 3 bad arguments, 4 insufficient critical data, 5 repair failed, 6 I/O 
 | `CreatePlanner` | plans sets for uncovered files (auto, per file, per folder), regroups on toggle |
 | `CreateService` | writes a plan's sets, refuses stale plans, logs created events |
 
-The CLI (`par2ide index | verify | repair | plan | create | config`) is a thin layer over these.
+The CLI (`par2manager index | verify | repair | plan | create | config`) is a thin layer over these.
 
 ## Indexing
 
-`RootIndexer` walks the root (no links, `.paride` skipped), reads every `*.par2` with `Par2FileReader`, groups sets by
+`RootIndexer` walks the root (no links, `.par2manager` skipped), reads every `*.par2` with `Par2FileReader`, groups sets by
 recovery set ID, resolves names against the best base folder and classifies the set. Data files are never read.
 `CoverageTree` turns the index plus verify history (`HealthContext`) into a folder tree with health and roll-ups.
 
 ## Catalog
 
-`ParideFolder.Open(root, factory)` creates or opens `.paride` (falling back to app data when the root is read-only),
+`CatalogFolder.Open(root, factory)` creates or opens `.par2manager` (falling back to app data when the root is read-only),
 loads or creates `root.json`, reads `events.jsonl`, and opens the store through `ICatalogStoreFactory`, recovering
 from the backup or the log when needed. `Index()` saves a fresh index and logs it; `RecordVerify()` writes to the store
 and the log; disposing a healthy session refreshes `catalog.db.bak`.

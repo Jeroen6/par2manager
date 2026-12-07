@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Par2Manager.App/Par2Manager.App.csproj" />
+    <Project Path="src/Par2Manager.Catalog.Sqlite/Par2Manager.Catalog.Sqlite.csproj" />
+    <Project Path="src/Par2Manager.Cli/Par2Manager.Cli.csproj" />
+    <Project Path="src/Par2Manager.Core/Par2Manager.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Par2Manager.Catalog.Sqlite.Tests/Par2Manager.Catalog.Sqlite.Tests.csproj" />
+    <Project Path="tests/Par2Manager.Core.Tests/Par2Manager.Core.Tests.csproj" />
+  </Folder>
+</Solution>

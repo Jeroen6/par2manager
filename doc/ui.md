@@ -1,4 +1,4 @@
-# Par2 IDE screen design
+# Par2 Manager screen design
 
 The tree view is the current direction; a "formal archive" layout was explored and rejected.
 
@@ -9,7 +9,7 @@ The tree view is the current direction; a "formal archive" layout was explored a
   (`ThemeColors.cs`), so dots, strokes and coloured text stay readable. Health icons keep their white glyphs, so
   their dark fills stay mid-tone. Switching the system theme re-colours open windows.
 - **App icon:** a teal shield holding a grid of data blocks, one hit by bitrot (amber), above a row of parity blocks
-  (`src/Par2Ide.App/Assets/icon.svg`; 16 and 24 px use a simpler 2×2 version, `icon-small.svg`). Used for the
+  (`src/Par2Manager.App/Assets/icon.svg`; 16 and 24 px use a simpler 2×2 version, `icon-small.svg`). Used for the
   executable, every window and the header.
 
 - **The tree shows only what needs a glance**: the node, its health, and two relative dates. Everything else
@@ -105,7 +105,7 @@ Opened from *Protect all unprotected*, from the detail pane, or from the context
 
 ## Settings
 
-Header button *Settings*. Per root, stored in `.paride/root.json` so they travel with the disk.
+Header button *Settings*. Per root, stored in `.par2manager/root.json` so they travel with the disk.
 
 - **Protection:** redundancy, blocks per file set, recovery files per set, equal or doubling sizes; a line computes
   what they mean for a 10 GB file (block size, recovery blocks, parity size including checksums).

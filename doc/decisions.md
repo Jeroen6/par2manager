@@ -3,7 +3,7 @@
 | # | Decision | Reason |
 | --- | --- | --- |
 | 1 | Scope v1 to one root: index, show, create, verify, repair | The first design (dashboard, scheduler, agent, notifications) was more than needed |
-| 2 | Catalog in `<root>/.paride/`, SQLite plus `events.jsonl` plus `.bak` | Travels with the disk; only verify history is irreplaceable and it is kept twice |
+| 2 | Catalog in `<root>/.par2manager/`, SQLite plus `events.jsonl` plus `.bak` | Travels with the disk; only verify history is irreplaceable and it is kept twice |
 | 3 | SQLite `DELETE` journal + exclusive lock on network roots, WAL locally | SQLite locking over SMB/NFS is unreliable; WAL needs shared memory |
 | 4 | Sets grouped by recovery set ID, names resolved by best base folder | Existing sets use every layout, including multi-folder sets and `-B` |
 | 5 | Index never reads protected data | Indexing a multi-TB disk must take seconds, not hours |
@@ -47,3 +47,4 @@
 | 43 | App icon: shield with data blocks, one rotten, above parity blocks; simpler art at 16 and 24 px | The shield already marks par2 sets in the app; the grid at small sizes turned to noise |
 | 44 | Root name in the header is selectable; double-click opens the file manager | Copying the root path and opening it are the two things people do with it |
 | 45 | A create whose par2 files read back intact (every packet's MD5, recovery data included) counts as a check, kind *at creation*; otherwise the set stays never verified | The engine read all data to make the parity, so a verify right after would only repeat it; reading back the parity alone (0.25% of the data) covers the one thing a create does not prove. par2cmdline cannot check par2 files without the data |
+| 46 | The program is called Par2 Manager (was Par2 IDE): projects, namespaces and the executable are Par2Manager, the catalog folder on disks is `.par2manager` and the app-data folder `Par2Manager` | Final product name. Existing `.paride` and `Par2Ide` folders are renamed on first use; when a disk is read-only the old folder is used as it is, and indexing skips both names |

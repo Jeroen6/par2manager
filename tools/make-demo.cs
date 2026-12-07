@@ -1,7 +1,7 @@
 #!/usr/bin/env dotnet
-// Builds a small demonstration root for Par2 IDE that shows every health state, every set layout and the planner.
+// Builds a small demonstration root for Par2 Manager that shows every health state, every set layout and the planner.
 //
-//   dotnet run tools/make-demo.cs                      → <temp>/par2ide-demo
+//   dotnet run tools/make-demo.cs                      → <temp>/par2manager-demo
 //   dotnet run tools/make-demo.cs -- D:\demo           → another folder
 //   dotnet run tools/make-demo.cs -- D:\demo --force   → replace an earlier demo there
 //
@@ -25,22 +25,22 @@
 // OK); only the date is set back, so the tree shows "3 weeks ago" or "7 months ago" instead of "today".
 
 #:property PublishAot=false
-#:project ../src/Par2Ide.Core/Par2Ide.Core.csproj
-#:project ../src/Par2Ide.Catalog.Sqlite/Par2Ide.Catalog.Sqlite.csproj
+#:project ../src/Par2Manager.Core/Par2Manager.Core.csproj
+#:project ../src/Par2Manager.Catalog.Sqlite/Par2Manager.Catalog.Sqlite.csproj
 
 using System.Runtime.CompilerServices;
-using Par2Ide.Catalog.Sqlite;
-using Par2Ide.Core.Catalog;
-using Par2Ide.Core.Engine;
-using Par2Ide.Core.Indexing;
-using Par2Ide.Core.Operations;
+using Par2Manager.Catalog.Sqlite;
+using Par2Manager.Core.Catalog;
+using Par2Manager.Core.Engine;
+using Par2Manager.Core.Indexing;
+using Par2Manager.Core.Operations;
 
-const string Marker = ".par2ide-demo";
+const string Marker = ".par2manager-demo";
 const int KB = 1024, MB = 1024 * 1024;
 
 var positional = args.Where(a => !a.StartsWith("--")).ToList();
 bool force = args.Contains("--force");
-var root = Path.GetFullPath(positional.FirstOrDefault() ?? Path.Combine(Path.GetTempPath(), "par2ide-demo"));
+var root = Path.GetFullPath(positional.FirstOrDefault() ?? Path.Combine(Path.GetTempPath(), "par2manager-demo"));
 
 var engine = Par2Engine.Locate(Path.Combine(RepoRoot(), "tools", "par2", Par2Engine.PlatformFolder, Par2Engine.ExecutableName));
 if (engine is null)
@@ -51,7 +51,8 @@ if (engine is null)
 
 if (Directory.Exists(root) && Directory.EnumerateFileSystemEntries(root).Any())
 {
-    if (!File.Exists(Path.Combine(root, Marker)))
+    // .par2ide-demo: the marker before the program was renamed from Par2 IDE.
+    if (!File.Exists(Path.Combine(root, Marker)) && !File.Exists(Path.Combine(root, ".par2ide-demo")))
     {
         Console.Error.WriteLine($"{root} exists and is not a demo root made by this script; choose another folder.");
         return 2;
@@ -128,16 +129,16 @@ await Folder("Documents/Documents.par2", docs, redundancy: 15, made: now.AddYear
 
 // ---- history: verifies that went fine, dated in the past -------------------------------------------------------
 var factory = new SqliteCatalogStoreFactory();
-using (var paride = ParideFolder.Open(root, factory))
+using (var catalog = CatalogFolder.Open(root, factory))
 {
-    var index = paride.Index();
-    await VerifiedOk(paride, index, "Photos/2016/2016.par2", now.AddMonths(-14));
-    await VerifiedOk(paride, index, "Photos/2017/2017.par2", now.AddMonths(-11));
-    await VerifiedOk(paride, index, "Photos/2018/2018.par2", now.AddDays(-21));
-    await VerifiedOk(paride, index, "Photos/2019/2019.par2", now.AddMonths(-7));
-    await VerifiedOk(paride, index, "Videos/Holiday 2021.mkv.par2", now.AddDays(-9));
-    await VerifiedOk(paride, index, "Videos/Wedding.mkv.par2", now.AddYears(-1));
-    await VerifiedOk(paride, index, "Documents/Documents.par2", now.AddDays(-40));
+    var index = catalog.Index();
+    await VerifiedOk(catalog, index, "Photos/2016/2016.par2", now.AddMonths(-14));
+    await VerifiedOk(catalog, index, "Photos/2017/2017.par2", now.AddMonths(-11));
+    await VerifiedOk(catalog, index, "Photos/2018/2018.par2", now.AddDays(-21));
+    await VerifiedOk(catalog, index, "Photos/2019/2019.par2", now.AddMonths(-7));
+    await VerifiedOk(catalog, index, "Videos/Holiday 2021.mkv.par2", now.AddDays(-9));
+    await VerifiedOk(catalog, index, "Videos/Wedding.mkv.par2", now.AddYears(-1));
+    await VerifiedOk(catalog, index, "Documents/Documents.par2", now.AddDays(-40));
 }
 
 // ---- what happened since ---------------------------------------------------------------------------------------
@@ -152,19 +153,19 @@ File.Delete(Abs(docs[3]));
 Write("Documents/scan-new.pdf", 75 * KB, now.AddDays(-5));
 
 // ---- today's verify finds the bitrot ---------------------------------------------------------------------------
-using (var paride = ParideFolder.Open(root, factory))
+using (var catalog = CatalogFolder.Open(root, factory))
 {
-    var index = paride.Index();
-    var service = new VerifyService(paride, engine);
+    var index = catalog.Index();
+    var service = new VerifyService(catalog, engine);
     foreach (var par2 in new[] { "Photos/2016/2016.par2", "Photos/2017/2017.par2" })
     {
         var run = await service.VerifySetAsync(index.Sets.Single(s => s.Par2Files[0] == par2));
         Console.WriteLine($"Verified   {par2}: {run.Record.Outcome}, {run.Record.DamagedBlocks} bad block(s), " +
                           $"{run.Record.RecoveryBlocksAvailable} recovery block(s)");
     }
-    paride.Index(); // store the final index so the app opens on a current catalog
+    catalog.Index(); // store the final index so the app opens on a current catalog
 
-    var tree = CoverageTree.Build(paride.Index(), paride.HealthContext());
+    var tree = CoverageTree.Build(catalog.Index(), catalog.HealthContext());
     Console.WriteLine();
     Console.WriteLine($"Done in {sw.Elapsed.TotalSeconds:0.0} s: {tree.FileCount} files, {tree.SetCount} sets, " +
                       $"{Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length) / (double)MB:0.0} MB.");
@@ -230,13 +231,13 @@ async Task Create(string par2Rel, string baseRel, string[] files, int redundancy
     Console.WriteLine($"Created    {par2Rel} ({files.Length} file(s), {redundancy}%)");
 }
 
-async Task VerifiedOk(ParideFolder paride, RootIndex index, string par2Rel, DateTime whenUtc)
+async Task VerifiedOk(CatalogFolder catalog, RootIndex index, string par2Rel, DateTime whenUtc)
 {
     var set = index.Sets.Single(s => s.Par2Files[0] == par2Rel);
     var r = await engine.VerifyAsync(Abs(par2Rel), Abs(set.BasePath));
     if (r.ExitCode != Par2ExitCode.Success)
         throw new InvalidOperationException($"par2 verify {par2Rel} failed ({r.ExitCode}):\n{r.Output}");
-    paride.RecordVerify(new VerifyRecord(set.RecoverySetId, whenUtc.AddMinutes(-1), whenUtc, VerifyOutcome.Ok, 0,
+    catalog.RecordVerify(new VerifyRecord(set.RecoverySetId, whenUtc.AddMinutes(-1), whenUtc, VerifyOutcome.Ok, 0,
         set.RecoveryBlocks, []), par2Rel);
 }
 

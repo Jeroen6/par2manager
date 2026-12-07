@@ -1,6 +1,6 @@
 # Third-party notices
 
-Par2 IDE uses the components below. Their licences require that the copyright notices and licence texts travel with
+Par2 Manager uses the components below. Their licences require that the copyright notices and licence texts travel with
 the program; this file does that for the source and for every release. Releases also carry, in `licenses/`, the
 upstream notice files that are too long to repeat here (copied from the packages at build time):
 
@@ -36,8 +36,8 @@ The par2 engine (`par2` / `par2.exe`) is par2cmdline-turbo v1.5.0, built unmodif
 `external/par2cmdline-turbo/` of this repository (upstream commit `3e60f6f`,
 https://github.com/animetosho/par2cmdline-turbo/releases/tag/v1.5.0). It is distributed under the GNU General Public
 License version 2 or later; the full text is in `par2/COPYING` next to the program and in
-`external/par2cmdline-turbo/COPYING`. Par2 IDE runs it as a separate program and does not link to it. Its complete
-source is part of this repository, so the source archive of every Par2 IDE release contains the exact engine source
+`external/par2cmdline-turbo/COPYING`. Par2 Manager runs it as a separate program and does not link to it. Its complete
+source is part of this repository, so the source archive of every Par2 Manager release contains the exact engine source
 the release was built from, in `external/par2cmdline-turbo/`.
 
 Copyright (c) 2003 Peter Brian Clements, Copyright (c) 2019 Michael D. Nahas, and the par2cmdline and

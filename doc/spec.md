@@ -1,6 +1,6 @@
-# Par2 IDE v1 specification
+# Par2 Manager v1 specification
 
-Par2 IDE v1 indexes the PAR2 sets under one root folder (local disk, USB disk or network share) and shows which
+Par2 Manager v1 indexes the PAR2 sets under one root folder (local disk, USB disk or network share) and shows which
 files are covered, when their parity was made, when it was last checked, and what still has no parity. From the
 tree you create parity per node or for everything that remains, with a per-file or per-folder strategy, and you
 verify or repair on demand.
@@ -11,7 +11,7 @@ verify or repair on demand.
 | --- | --- |
 | Open a root (local disk, USB disk, network share) | Several roots in one window |
 | Index existing PAR2 sets in any layout: per file, per folder, multi-folder | Convert a set to another strategy (file ↔ folder) |
-| Catalog in `<root>/.paride/` (SQLite + event log) | Scheduled background verification |
+| Catalog in `<root>/.par2manager/` (SQLite + event log) | Scheduled background verification |
 | Tree with health, made and last-checked dates | Headless agent / service on Debian |
 | Create parity per node, or for everything without parity | Notifications, reports, shell integration |
 | Strategies: per folder, per file, each with tickbox exceptions | Bitrot-versus-edit automatic repair |
@@ -23,14 +23,14 @@ verify or repair on demand.
 | Tree updates after every finished create or repair | |
 | Job queue with progress and cancel | Estimated time per job, for the queue and for a plan (see *Planned: estimated time*) |
 
-## The `.paride` folder
+## The `.par2manager` folder
 
 The catalog lives on the root itself, so it travels with an external disk and works the same from Windows and
 Debian. It is mostly a cache: everything except the verify history can be rebuilt by re-indexing the par2 files.
 
 ```text
 E:\
-├─ .paride\
+├─ .par2manager\
 │  ├─ root.json        root ID, format version, media type, thresholds, redundancy, verify interval
 │  ├─ catalog.db       SQLite: sets, covered files, scanned files, verify history
 │  ├─ catalog.db.bak   copy refreshed when a session closes with a healthy catalog
@@ -68,16 +68,16 @@ Rules:
 
 - **Network shares.** SQLite locking over SMB/NFS is unreliable and WAL needs shared memory. On network roots:
   `journal_mode=DELETE`, `locking_mode=EXCLUSIVE`, one writer at a time. Locally: WAL.
-- **Read-only roots.** If `.paride` cannot be written, the catalog goes to the user's local app data
-  (`Par2Ide/roots/<hash of root path>`), and the UI says so.
+- **Read-only roots.** If `.par2manager` cannot be written, the catalog goes to the user's local app data
+  (`Par2Manager/roots/<hash of root path>`), and the UI says so.
 - **Case sensitivity.** NTFS compares names case-insensitively, ext4 does not; names are stored as found and
   compared by the platform's rules.
-- **Visibility.** `.paride` is hidden on Windows and never indexed.
+- **Visibility.** `.par2manager` is hidden on Windows and never indexed.
 
 ### Planned: catalog outside the root
 
 Some roots should stay untouched (a shared disk, a share other people use, a disk that is mirrored elsewhere). A
-root can then keep its catalog in app data instead of `.paride`. This is the read-only fallback made a choice.
+root can then keep its catalog in app data instead of `.par2manager`. This is the read-only fallback made a choice.
 
 - **Choice:** asked when a root is opened for the first time (*In the root (travels with the disk)* / *On this
   computer only*), changeable later; moving copies the four files and removes the old folder.
@@ -93,7 +93,7 @@ root can then keep its catalog in app data instead of `.paride`. This is the rea
 Indexing reads only the par2 files and the directory listing, never the protected data. Layout does not matter:
 every set is resolved from what its own packets say it covers.
 
-1. **Walk the root.** Record every file's relative path, size and mtime. Skip `.paride` and links.
+1. **Walk the root.** Record every file's relative path, size and mtime. Skip `.par2manager` and links.
 2. **Group par2 files into sets by recovery set ID** from the packet headers, not by file name.
 3. **Parse the critical packets**: Main (file IDs, block size), File Description (name, length, MD5s), Unicode
    file name, Creator. Recovery slices are skipped by packet length; only their exponents are read, to count
@@ -112,7 +112,7 @@ Edge cases:
 - A file in two sets is shown under both and counted as *overlap*; it is not an error.
 - Orphan sets (no names resolve) are reported with their expected names.
 - PAR2 records no creation date. The oldest mtime of the set's par2 files is used and shown as approximate; sets
-  created by Par2 IDE record the real date.
+  created by Par2 Manager record the real date.
 - *Last checked* is unknown for imported sets (MultiPar keeps no log) until the first verify.
 - Names are bytes in PAR2: decoded as UTF-8 (or from the Unicode packet), else Latin-1, and flagged.
 - Excluded patterns (default `Thumbs.db`, `desktop.ini`, `.DS_Store`) and empty files never need parity; they are
@@ -185,7 +185,7 @@ Rules:
 
 - A set covers only uncovered files, so sets never overlap. If `<Folder>.par2` exists, the new set gets a date
   suffix: `<Folder>.2026-12-05.par2`.
-- Skipped: `.paride`, `*.par2`, excluded names, empty files.
+- Skipped: `.par2manager`, `*.par2`, excluded names, empty files.
 - Defaults in `root.json`, all editable in *Settings*: redundancy 0.25%, 32,768 blocks per file set, one recovery
   file per set, per folder with both exceptions ticked (16 GB / 200 GB), per file with small folders together
   (500 MB), verify interval 90 days.
@@ -221,7 +221,7 @@ in parallel.**
   reader only adds seeks.
 - `root.json` key `parallelJobs` (1–8) overrides the default; the status bar sets it ("Parallel verifies: Auto").
 - Each set is still one engine process; the catalog and event log take one writer at a time inside the process.
-- **Job queue** (`Par2Ide.Core.Jobs.JobQueue`, one per open root): one job per set. Jobs start in queue order;
+- **Job queue** (`Par2Manager.Core.Jobs.JobQueue`, one per open root): one job per set. Jobs start in queue order;
   verifies run up to `parallelJobs` at a time, create and repair run alone. A job at the head that cannot start
   waits, and so do the jobs behind it, so later verifies never starve a create. A running job is cancelled by
   killing its engine process; a cancelled or failed create removes the par2 files it wrote.
@@ -277,7 +277,7 @@ starts. Always rounded and marked as an estimate ("about 25 min left", "about 3 
 ## Memory and I/O
 
 - **Always pass `-m`.** par2cmdline defaults to 16 MB; par2cmdline-turbo defaults to half of physical memory, which is
-  fine for one job but not for several. Par2 IDE passes `recovery data + 64 MB`, capped at a budget of a quarter of
+  fine for one job but not for several. Par2 Manager passes `recovery data + 64 MB`, capped at a budget of a quarter of
   available memory (256 MB – 4 GB): an 8 GB set at 10% needs about 800 MB and is then read in one sequential pass.
 - **One pass needs more than the recovery data.** par2cmdline-turbo processes a set in one pass only when `-m` covers
   block size × (recovery blocks + 2 + up to 24 staging buffers); below that it first reads every file in full to
@@ -299,7 +299,7 @@ starts. Always rounded and marked as an estimate ("about 25 min left", "about 3 
 - **Verify** per node: a folder verifies every set below it, `parallelJobs` sets at a time. The tree updates as
   each set finishes; progress is the average over all sets. Each run writes a `verify`
   row and an `events.jsonl` line, including the list of damaged or missing files.
-- **Repair** asks first. The engine keeps each damaged original as `<name>.1`; Par2 IDE renames it to
+- **Repair** asks first. The engine keeps each damaged original as `<name>.1`; Par2 Manager renames it to
   `<name>.damaged` (`-2`, `-3` … when taken) and gives the repaired file the original's modification time, so it does
   not look edited. `*.damaged` files are excluded from coverage. A `repaired` event and the resulting verify are
   logged.
@@ -308,7 +308,7 @@ starts. Always rounded and marked as an estimate ("about 25 min left", "about 3 
 
 ## Open questions
 
-- Catalog outside the root: should the choice also be a global default ("never write `.paride`")?
+- Catalog outside the root: should the choice also be a global default ("never write `.par2manager`")?
 - Network shares: is one writer at a time acceptable (Windows and Debian never indexing the same share at once)?
 - Default limits (16 GB large file, 200 GB large folder, 500 MB small folder): tune against a real disk.
 

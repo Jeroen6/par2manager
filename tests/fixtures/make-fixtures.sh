@@ -50,7 +50,7 @@ blob damaged/data.bin 40000
 (cd damaged && P data.bin.par2 data.bin)
 printf 'XXXXXXXXXXXXXXXX' | dd of=damaged/data.bin.par2 bs=1 seek=100 conv=notrunc status=none
 
-# 11. a .paride folder that must never be walked
-mkdir -p .paride && echo '{}' > .paride/root.json
+# 11. a .par2manager folder that must never be walked
+mkdir -p .par2manager && echo '{}' > .par2manager/root.json
 
 echo "fixtures in $out: $(du -sh . | cut -f1)"

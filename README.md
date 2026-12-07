@@ -1,4 +1,4 @@
-# Par2 IDE
+# Par2 Manager
 
 Desktop tool (Windows, Debian) to index, inspect and create PAR2 parity sets under a root folder.
 Specification and design notes: [doc/](doc/README.md).
@@ -7,12 +7,12 @@ Specification and design notes: [doc/](doc/README.md).
 
 | Path | What |
 | --- | --- |
-| `src/Par2Ide.Core` | PAR2 packet reader, root indexer, coverage tree. No package dependencies. |
-| `src/Par2Ide.Catalog.Sqlite` | SQLite catalog store (`Microsoft.Data.Sqlite`). |
-| `src/Par2Ide.App` | Avalonia desktop app (`Par2Ide.exe`, engine copied to `par2/`) |
-| `src/Par2Ide.Cli` | `par2ide index <root> [--sets] [--files]`, `par2ide config <root> [--media hdd\|ssd\|network] [--verify-days N]` |
-| `tests/Par2Ide.Core.Tests` | MSTest. Integration tests build a small fixture root (< 1 MB) with par2. |
-| `tests/Par2Ide.Catalog.Sqlite.Tests` | SQLite store and recovery tests. |
+| `src/Par2Manager.Core` | PAR2 packet reader, root indexer, coverage tree. No package dependencies. |
+| `src/Par2Manager.Catalog.Sqlite` | SQLite catalog store (`Microsoft.Data.Sqlite`). |
+| `src/Par2Manager.App` | Avalonia desktop app (`Par2Manager.exe`, engine copied to `par2/`) |
+| `src/Par2Manager.Cli` | `par2manager index <root> [--sets] [--files]`, `par2manager config <root> [--media hdd\|ssd\|network] [--verify-days N]` |
+| `tests/Par2Manager.Core.Tests` | MSTest. Integration tests build a small fixture root (< 1 MB) with par2. |
+| `tests/Par2Manager.Catalog.Sqlite.Tests` | SQLite store and recovery tests. |
 | `tests/fixtures/make-fixtures.sh` | Same fixture root from bash, for manual runs. |
 | `tools/make-demo.cs` | Builds a demo root for trying the app (see below). |
 
@@ -21,7 +21,7 @@ Specification and design notes: [doc/](doc/README.md).
 ```
 dotnet build
 dotnet test
-dotnet run --project src/Par2Ide.Cli -- index E:\ --sets
+dotnet run --project src/Par2Manager.Cli -- index E:\ --sets
 ```
 
 The PAR2 engine is [par2cmdline-turbo](https://github.com/animetosho/par2cmdline-turbo), vendored as a git subtree in
@@ -43,16 +43,16 @@ reported inconclusive. `-p:SkipPar2Build=true` skips the engine build.
 the built engine (`tools/build-par2.*`, or `PAR2_EXE`). Run it from the repository folder:
 
 ```
-dotnet run tools/make-demo.cs                       # into <temp>/par2ide-demo (%TEMP% on Windows, /tmp on Linux)
+dotnet run tools/make-demo.cs                       # into <temp>/par2manager-demo (%TEMP% on Windows, /tmp on Linux)
 dotnet run tools/make-demo.cs -- D:\demo            # into another folder
 dotnet run tools/make-demo.cs -- --force            # rebuild: resets damage, deletions and verify history
 dotnet run tools/make-demo.cs -- D:\demo --force    # both
 ```
 
 The `--` separates the script's arguments from dotnet's. The first run takes longer while dotnet compiles the script.
-Then open the folder in the app, or `dotnet run --project src/Par2Ide.Cli -- index <folder>`.
+Then open the folder in the app, or `dotnet run --project src/Par2Manager.Cli -- index <folder>`.
 
-The script only replaces a folder that holds its hidden marker file (`.par2ide-demo`), so `--force` cannot wipe
+The script only replaces a folder that holds its hidden marker file (`.par2manager-demo`), so `--force` cannot wipe
 anything else; an existing folder without the marker is refused. Rebuild with `--force` after trying repair or
 *Protect all unprotected* on it.
 
@@ -71,9 +71,9 @@ anything else; an existing folder without the marker is refused. Rebuild with `-
 `Thumbs.db`, `desktop.ini` and empty files are included to show they are ignored. Verify dates in the past come
 from a real verify that passed; only the recorded date is set back.
 
-Without NuGet access, `dotnet build src/Par2Ide.Cli -p:NoSqlite=true` builds the CLI with an in-memory catalog.
+Without NuGet access, `dotnet build src/Par2Manager.Cli -p:NoSqlite=true` builds the CLI with an in-memory catalog.
 
-## .paride folder
+## .par2manager folder
 
 | File | Purpose |
 | --- | --- |
@@ -82,7 +82,7 @@ Without NuGet access, `dotnet build src/Par2Ide.Cli -p:NoSqlite=true` builds the
 | `catalog.db.bak` | refreshed when a session closes with a healthy catalog |
 | `events.jsonl` | append-only log; verify history is replayed from it when the catalog is lost or damaged |
 
-If the root is not writable, the catalog goes to local app data (`Par2Ide/roots/<hash>`).
+If the root is not writable, the catalog goes to local app data (`Par2Manager/roots/<hash>`).
 
 ## Health
 
@@ -100,7 +100,7 @@ Folders show the worst state below them (damaged > missing parity > dirty > inta
 - [x] Packet reader: Main, FileDesc, Creator, UniFileN; recovery slices skipped; damaged packets skipped by resync
 - [x] Indexer: groups sets by recovery set ID, finds base path (also `-B` sets), per file / per folder / multi-folder
 - [x] Status per member: covered, missing, size mismatch, modified after set; orphans, overlap, excluded names
-- [x] Catalog in `.paride/`: root.json, SQLite, backup, events.jsonl, recovery from backup or log
+- [x] Catalog in `.par2manager/`: root.json, SQLite, backup, events.jsonl, recovery from backup or log
 - [x] Health per file and folder; relative dates
 - [x] Media detection: Windows (seek penalty), Linux (rotational), network
 - [x] Engine adapter, verify / repair / create services, auto planner, CLI
@@ -110,7 +110,7 @@ Folders show the worst state below them (damaged > missing parity > dirty > inta
 
 ## Licences
 
-Par2 IDE's own licence is still to be chosen (likely MIT); until a `LICENSE` file is added, all rights are reserved.
+Par2 Manager's own licence is still to be chosen (likely MIT); until a `LICENSE` file is added, all rights are reserved.
 The components it uses are listed, with their licence texts, in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md):
 all permissive (MIT, BSD, Apache-2.0, OFL for the Inter font, public domain), except the par2 engine,
 par2cmdline-turbo, which is GPL-2.0-or-later and runs as a separate program. Builds put `THIRD-PARTY-NOTICES.md` next
