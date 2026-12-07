@@ -120,6 +120,9 @@ public sealed partial class PlanViewModel : ObservableObject
 
     private void RebuildTree() => PlanTreeBuilder.Build(TreeRows, Plan, Options, Config, _toggled, ToggleFolder);
 
+    /// <summary>The theme changed: the tree's set colours are picked again.</summary>
+    public void Recolour() => RebuildTree();
+
     private void ToggleFolder(string folder)
     {
         if (!_toggled.Remove(folder)) _toggled.Add(folder);

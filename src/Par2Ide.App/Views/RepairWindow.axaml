@@ -8,10 +8,10 @@
   <DockPanel Margin="20">
     <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,12">
       <TextBlock Text="Repair damaged files" FontSize="18" FontWeight="SemiBold" />
-      <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Foreground="#4A525E" />
+      <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Foreground="{DynamicResource InkMuted}" />
       <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
         <StackPanel Grid.Column="0" Spacing="3" VerticalAlignment="Center">
-          <TextBlock Text="{Binding CheckStatus}" FontSize="12.5" Foreground="#4A525E" />
+          <TextBlock Text="{Binding CheckStatus}" FontSize="12.5" Foreground="{DynamicResource InkMuted}" />
           <ProgressBar Minimum="0" Maximum="100" Value="{Binding CheckProgress}" Height="4" MinHeight="4"
                        IsVisible="{Binding IsChecking}" />
         </StackPanel>
@@ -20,14 +20,14 @@
       </Grid>
     </StackPanel>
 
-    <Border DockPanel.Dock="Bottom" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
       <StackPanel Spacing="10">
-        <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="#4A525E"
+        <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource InkMuted}"
                    Text="Repair rebuilds each damaged or missing file from the parity, checks the result, and keeps the repaired file's original date. Sets that cannot be repaired are left untouched." />
         <CheckBox IsChecked="{Binding KeepOriginals}"
                   Content="Keep damaged originals next to the repaired files as &lt;name&gt;.damaged" />
-        <Border Background="#FCE4EC" CornerRadius="4" Padding="10,6" IsVisible="{Binding EditWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <TextBlock Text="{Binding EditWarning}" TextWrapping="Wrap" Foreground="#880E4F" FontSize="12.5" />
+        <Border Background="{DynamicResource EditBg}" CornerRadius="4" Padding="10,6" IsVisible="{Binding EditWarning, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Text="{Binding EditWarning}" TextWrapping="Wrap" Foreground="{DynamicResource InkEdit}" FontSize="12.5" />
         </Border>
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
           <Button Content="Cancel" Click="CancelClick" IsCancel="True" />
@@ -40,7 +40,7 @@
       <ItemsControl ItemsSource="{Binding Sets}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:RepairSetViewModel">
-            <Border BorderBrush="#E1E4E8" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
+            <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,0,0,10">
               <StackPanel Spacing="4">
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Grid.Column="0" Text="{Binding Title}" Classes="mono" FontSize="12.5" TextTrimming="CharacterEllipsis"
@@ -48,7 +48,7 @@
                   <TextBlock Grid.Column="1" Text="{Binding Checked}" Classes="label" Margin="12,0,0,0" VerticalAlignment="Center" />
                 </Grid>
                 <TextBlock Text="{Binding Verdict}" FontWeight="SemiBold" FontSize="15" Foreground="{Binding VerdictBrush}" />
-                <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" FontSize="12.5" Foreground="#3D4450" />
+                <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource InkBody}" />
                 <ItemsControl ItemsSource="{Binding Files}" Margin="0,6,0,0">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:RepairFileViewModel">
@@ -59,7 +59,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="3" Margin="12,0,0,0" VerticalAlignment="Center">
                           <ProgressBar Minimum="0" Maximum="100" Value="{Binding IntactPercent}" Height="8" MinHeight="8"
-                                       Foreground="#2E7D32" Background="#E57373" IsVisible="{Binding HasBlocks}"
+                                       Foreground="{DynamicResource BarOk}" Background="{DynamicResource BarBad}" IsVisible="{Binding HasBlocks}"
                                        ToolTip.Tip="Green: intact blocks, red: damaged or missing. par2 counts blocks per file but does not say where they are." />
                           <TextBlock Text="{Binding BlocksText}" Classes="label" HorizontalAlignment="Right" />
                         </StackPanel>

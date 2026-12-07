@@ -14,7 +14,7 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
     <Style Selector="ListBox.tree ListBoxItem:selected /template/ ContentPresenter, ListBox.tree ListBoxItem:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#F3F5F7" />
+      <Setter Property="Background" Value="{DynamicResource HoverBg}" />
     </Style>
   </Window.Styles>
 
@@ -25,8 +25,8 @@
         <TextBlock Text="Create parity" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
         <!-- ⓘ: both strategies explained with examples; on hover and on click. -->
         <Button Width="22" Height="22" Padding="0" CornerRadius="11" MinWidth="0" VerticalAlignment="Center"
-                Background="#E8ECEF" BorderThickness="0" ToolTip.ShowDelay="250">
-          <TextBlock Text="i" FontWeight="Bold" FontSize="13" Foreground="#0B6E75" HorizontalAlignment="Center" VerticalAlignment="Center" FontStyle="Italic" />
+                Background="{DynamicResource ChipBg}" BorderThickness="0" ToolTip.ShowDelay="250">
+          <TextBlock Text="i" FontWeight="Bold" FontSize="13" Foreground="{DynamicResource InkAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" FontStyle="Italic" />
           <ToolTip.Tip>
             <v:StrategyExplainer />
           </ToolTip.Tip>
@@ -37,7 +37,7 @@
           </Button.Flyout>
         </Button>
       </StackPanel>
-      <TextBlock Text="{Binding ScopeText}" Foreground="#4A525E" FontSize="12.5" Margin="0,-6,0,0" />
+      <TextBlock Text="{Binding ScopeText}" Foreground="{DynamicResource InkMuted}" FontSize="12.5" Margin="0,-6,0,0" />
 
       <Grid ColumnDefinitions="Auto,Auto,*,Auto" RowDefinitions="Auto,Auto">
         <RadioButton Grid.Row="0" GroupName="strategy" IsChecked="{Binding IsPerFolder}" MinWidth="120">
@@ -71,13 +71,13 @@
           <ToggleButton IsChecked="{Binding ShowList}" Content="List" Padding="14,3" CornerRadius="0,4,4,0" />
         </StackPanel>
       </Grid>
-      <Border Height="1" Background="#E1E4E8" />
+      <Border Height="1" Background="{DynamicResource Line}" />
     </StackPanel>
 
     <!-- Totals and actions -->
-    <Border DockPanel.Dock="Bottom" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,8,0,0">
+    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,10,0,0" Margin="0,8,0,0">
       <StackPanel Spacing="8">
-        <TextBlock Text="{Binding Footnote}" FontSize="12" Foreground="#5F6773" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Footnote}" FontSize="12" Foreground="{DynamicResource InkSubtle}" TextWrapping="Wrap" />
         <Grid ColumnDefinitions="*,Auto,Auto">
           <TextBlock Grid.Column="0" Text="{Binding Totals}" VerticalAlignment="Center" FontWeight="SemiBold" />
           <Button Grid.Column="1" Content="Cancel" Click="CancelClick" IsCancel="True" Margin="0,0,8,0" />
@@ -104,27 +104,27 @@
                          Margin="{Binding Indent, Converter={x:Static v:PlanWindow.IndentToMargin}}">
                 <Button DockPanel.Dock="Left" Content="{Binding Glyph}" Command="{Binding ToggleCommand}" IsVisible="{Binding CanExpand}"
                         Width="18" Height="18" Padding="0" MinWidth="0" Background="Transparent" BorderThickness="0"
-                        FontSize="11" Foreground="#6B7380" />
+                        FontSize="11" Foreground="{DynamicResource InkFaint}" />
                 <Border DockPanel.Dock="Left" Width="18" IsVisible="{Binding !CanExpand}" />
-                <Path DockPanel.Dock="Left" IsVisible="{Binding IsFolder}" Data="M0,0 h6 l2,2 h8 v10 h-16 z" Fill="#9AA3AE"
+                <Path DockPanel.Dock="Left" IsVisible="{Binding IsFolder}" Data="M0,0 h6 l2,2 h8 v10 h-16 z" Fill="{DynamicResource FolderInk}"
                       VerticalAlignment="Center" Margin="6,0" />
                 <Ellipse DockPanel.Dock="Left" IsVisible="{Binding !IsFolder}" Width="8" Height="8" Fill="{Binding Dot}"
                          VerticalAlignment="Center" Margin="10,0,10,0" />
-                <Border DockPanel.Dock="Right" IsVisible="{Binding HasTag}" Background="#ECEEF1" CornerRadius="3" Padding="5,0"
+                <Border DockPanel.Dock="Right" IsVisible="{Binding HasTag}" Background="{DynamicResource TagBg}" CornerRadius="3" Padding="5,0"
                         VerticalAlignment="Center" Margin="6,0,0,0">
-                  <TextBlock Text="{Binding Tag}" FontSize="11" FontWeight="SemiBold" Foreground="#4A525E" />
+                  <TextBlock Text="{Binding Tag}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource InkMuted}" />
                 </Border>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Note}" FontSize="12" Foreground="#6B7380" VerticalAlignment="Center"
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Note}" FontSize="12" Foreground="{DynamicResource InkFaint}" VerticalAlignment="Center"
                            Margin="6,0,0,0" />
                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="12.5" TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding Name}"
                            Classes.mono="{Binding !IsFolder}" FontWeight="{Binding IsFolder, Converter={x:Static v:PlanWindow.BoldIf}}" />
               </DockPanel>
-              <TextBlock Grid.Column="1" Text="{Binding Size}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12.5" Foreground="#4A525E" />
+              <TextBlock Grid.Column="1" Text="{Binding Size}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource InkMuted}" />
               <c:BracketCell Grid.Column="2" Part="{Binding Bracket}" Brush="{Binding SetBrush}" IsLabel="{Binding IsLabel}" Margin="8,0,0,0" />
               <Grid Grid.Column="3" IsVisible="{Binding HasSummary}" ColumnDefinitions="*,Auto" Margin="8,0">
-                <TextBlock Text="{Binding Summary}" FontSize="12" Foreground="#5F6773" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Text="{Binding SummaryParity}" FontSize="12.5" Foreground="#5F6773" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Summary}" FontSize="12" Foreground="{DynamicResource InkSubtle}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding SummaryParity}" FontSize="12.5" Foreground="{DynamicResource InkSubtle}" VerticalAlignment="Center" />
               </Grid>
               <Border Grid.Column="3" IsVisible="{Binding IsLabel}" Background="{Binding SetTint}" CornerRadius="4" Margin="0,2">
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="8,0">
@@ -132,7 +132,7 @@
                         Fill="{Binding SetBrush}" Stretch="Uniform" Width="12" Height="14" VerticalAlignment="Center" />
                   <TextBlock Grid.Column="1" Text="{Binding SetName}" Classes="mono" FontSize="12.5" FontWeight="SemiBold"
                              Foreground="{Binding SetBrush}" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="2" Text="{Binding SetFiles}" FontSize="12" Foreground="#5F6773" VerticalAlignment="Center" Margin="12,0" />
+                  <TextBlock Grid.Column="2" Text="{Binding SetFiles}" FontSize="12" Foreground="{DynamicResource InkSubtle}" VerticalAlignment="Center" Margin="12,0" />
                   <TextBlock Grid.Column="3" Text="{Binding SetParity}" FontSize="12.5" Foreground="{Binding SetBrush}" VerticalAlignment="Center"
                              MinWidth="70" TextAlignment="Right" />
                 </Grid>
@@ -157,7 +157,7 @@
         <ItemsControl ItemsSource="{Binding Rows}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:PlanRowViewModel">
-              <Border BorderBrush="#ECEEF1" BorderThickness="0,0,0,1" Padding="8,5">
+              <Border BorderBrush="{DynamicResource LineSoft}" BorderThickness="0,0,0,1" Padding="8,5">
                 <Grid ColumnDefinitions="*,80,70,90,80,90">
                   <TextBlock Grid.Column="0" Text="{Binding Par2Path}" Classes="mono" FontSize="12.5" VerticalAlignment="Center"
                              TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Par2Path}" />

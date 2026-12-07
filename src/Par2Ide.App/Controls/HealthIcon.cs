@@ -19,22 +19,14 @@ public sealed class HealthIcon : Control
 
     static HealthIcon() => AffectsRender<HealthIcon>(HealthProperty);
 
+    public HealthIcon() => ActualThemeVariantChanged += (_, _) => InvalidateVisual();
+
     public Health? Health
     {
         get => GetValue(HealthProperty);
         set => SetValue(HealthProperty, value);
     }
 
-    public static readonly IReadOnlyDictionary<Health, Color> Colors = new Dictionary<Health, Color>
-    {
-        [Core.Indexing.Health.Intact] = Color.Parse("#2E7D32"),
-        [Core.Indexing.Health.Unverified] = Color.Parse("#1565C0"),
-        [Core.Indexing.Health.Overdue] = Color.Parse("#8A5300"),
-        [Core.Indexing.Health.Changed] = Color.Parse("#AD1457"),
-        [Core.Indexing.Health.NoParity] = Color.Parse("#7B838E"),
-        [Core.Indexing.Health.Gone] = Color.Parse("#37474F"),
-        [Core.Indexing.Health.Damaged] = Color.Parse("#C62828"),
-    };
 
 
     private static readonly Geometry Check = Geometry.Parse("M5.2,9.3 L7.6,11.7 L12.6,6.7");
@@ -55,7 +47,7 @@ public sealed class HealthIcon : Control
         var scale = Math.Min(Bounds.Width, Bounds.Height) / 18.0;
         using var _ = context.PushTransform(Matrix.CreateScale(scale, scale));
         var center = new Point(9, 9);
-        var color = new SolidColorBrush(Colors[h]);
+        var color = new SolidColorBrush(ThemeColors.Health(h, ThemeColors.IsDarkFor(this)));
         var white = new Pen(Brushes.White, 1.8, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
         switch (h)
         {

@@ -61,11 +61,6 @@ public static class PlanTreeBuilder
 {
     public const int CollapseAbove = 20;
 
-    private static readonly IBrush Neutral = new SolidColorBrush(Color.Parse("#8A929C"));
-
-    public static readonly IBrush[] Palette =
-        new[] { "#1565C0", "#2E7D32", "#C62828", "#8A5300", "#6A1B9A", "#00838F", "#AD1457", "#4E5B31", "#5D4037", "#283593" }
-            .Select(c => (IBrush)new SolidColorBrush(Color.Parse(c))).ToArray();
 
     public static void Build(ObservableCollection<PlanTreeRow> rows, CreatePlan plan, PlanOptions options, RootConfig config,
         HashSet<string> toggled, Action<string> toggle)
@@ -133,7 +128,7 @@ public static class PlanTreeBuilder
                         var f = list[r];
                         rows.Add(perFile && set.Strategy == PlannedStrategy.PerFile
                             ? new PlanTreeRow { Depth = depth, IsFolder = false, Name = RootIndexer.FileName(f.RelPath),
-                                Size = NodeViewModel.Bytes(f.Size), Tag = Tag(f, set), Dot = Neutral }
+                                Size = NodeViewModel.Bytes(f.Size), Tag = Tag(f, set), Dot = ThemeColors.Neutral }
                             : Row(depth, false, RootIndexer.FileName(f.RelPath), NodeViewModel.Bytes(f.Size), Tag(f, set),
                                 set, index, list.Count, r, ""));
                     }
@@ -181,7 +176,8 @@ public static class PlanTreeBuilder
     private static PlanTreeRow Row(int depth, bool isFolder, string name, string size, string tag, PlannedSet set, int index,
         int count, int r, string note, bool canExpand = false, Action? onToggle = null)
     {
-        var brush = Palette[index % Palette.Length];
+        bool dark = ThemeColors.IsDark;
+        var brush = ThemeColors.Set(index, dark);
         var part = set.Strategy == PlannedStrategy.PerFile && !isFolder ? BracketPart.Line
             : count == 1 ? BracketPart.Single
             : r == 0 ? BracketPart.Top
@@ -195,7 +191,7 @@ public static class PlanTreeBuilder
             SetName = label ? RootIndexer.FileName(set.Par2Path) : "",
             SetFiles = !label ? "" : set.Strategy == PlannedStrategy.PerFile ? "a set per file" : set.Files.Count == 1 ? "1 file" : $"{set.Files.Count:N0} files",
             SetParity = label ? NodeViewModel.Bytes(set.ParityBytes) : "",
-            SetTint = label ? new SolidColorBrush(((ISolidColorBrush)brush).Color, 0.09) : null,
+            SetTint = label ? new SolidColorBrush(((ISolidColorBrush)brush).Color, dark ? 0.16 : 0.09) : null,
             CanExpand = canExpand, IsExpanded = false, OnToggle = onToggle,
         };
     }

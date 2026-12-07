@@ -65,6 +65,12 @@ public sealed partial class JobsViewModel : ObservableObject
         if (!wasFinished && vm.IsFinished) _finished(job);
     }
 
+    /// <summary>The theme changed: state colours are picked again.</summary>
+    public void Recolour()
+    {
+        foreach (var vm in Items) vm.Refresh();
+    }
+
     private void Recount()
     {
         Running = Items.Count(i => i.Job.State == JobState.Running);
@@ -95,10 +101,10 @@ public sealed partial class JobsViewModel : ObservableObject
 
 public sealed partial class JobViewModel(Job job, JobQueue queue) : ObservableObject
 {
-    private static readonly IBrush Running = new SolidColorBrush(Color.Parse("#0B6E75"));
-    private static readonly IBrush Ok = new SolidColorBrush(Color.Parse("#2E7D32"));
-    private static readonly IBrush Warn = new SolidColorBrush(Color.Parse("#C62828"));
-    private static readonly IBrush Grey = new SolidColorBrush(Color.Parse("#6B7380"));
+    private static IBrush Running => ThemeColors.Accent;
+    private static IBrush Ok => ThemeColors.Ok;
+    private static IBrush Warn => ThemeColors.Bad;
+    private static IBrush Grey => ThemeColors.Faint;
 
     public Job Job { get; } = job;
     public string Title => Job.Title;

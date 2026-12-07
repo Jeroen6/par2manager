@@ -7,17 +7,17 @@
   <!-- Both strategies on an example folder, with the tickboxes as they are now (doc/ui.md, Create parity). -->
   <StackPanel Spacing="8" Margin="4" Width="720">
     <TextBlock Text="How the strategies group files" FontWeight="SemiBold" FontSize="14" />
-    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#4A525E"
+    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource InkMuted}"
                Text="An example folder, planned with your tickboxes. Each + row is a par2 file, written where it appears; its colour and dots show the files it covers. Labels mark the files and folders an exception applies to." />
     <Grid ColumnDefinitions="*,16,*">
       <StackPanel Grid.Column="0" Spacing="4">
         <TextBlock Text="Per folder" FontWeight="SemiBold" />
-        <TextBlock Text="One set per folder; large files and large folders get a set per file." FontSize="12" Foreground="#5F6773" TextWrapping="Wrap" />
+        <TextBlock Text="One set per folder; large files and large folders get a set per file." FontSize="12" Foreground="{DynamicResource InkSubtle}" TextWrapping="Wrap" />
         <c:StrategyDiagram Options="{Binding PerFolderExample}" Config="{Binding Config}" />
       </StackPanel>
       <StackPanel Grid.Column="2" Spacing="4">
         <TextBlock Text="Per file" FontWeight="SemiBold" />
-        <TextBlock Text="One set per file; small folders stay one set." FontSize="12" Foreground="#5F6773" TextWrapping="Wrap" />
+        <TextBlock Text="One set per file; small folders stay one set." FontSize="12" Foreground="{DynamicResource InkSubtle}" TextWrapping="Wrap" />
         <c:StrategyDiagram Options="{Binding PerFileExample}" Config="{Binding Config}" />
       </StackPanel>
     </Grid>

@@ -17,7 +17,11 @@ public sealed partial class PlanWindow : Window
     public static readonly IValueConverter BoldIf =
         new FuncValueConverter<bool, FontWeight>(b => b ? FontWeight.SemiBold : FontWeight.Normal);
 
-    public PlanWindow() => InitializeComponent();
+    public PlanWindow()
+    {
+        InitializeComponent();
+        ActualThemeVariantChanged += (_, _) => (DataContext as PlanViewModel)?.Recolour();
+    }
 
     private void CancelClick(object? sender, RoutedEventArgs e) => Close(null);
 

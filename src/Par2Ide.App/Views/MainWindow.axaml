@@ -6,11 +6,11 @@
         x:Class="Par2Ide.App.Views.MainWindow"
         x:DataType="vm:MainViewModel" Icon="/Assets/icon.ico"
         Title="Par2 IDE" Width="1200" Height="780" MinWidth="760" MinHeight="480"
-        Background="#F4F5F7">
+        Background="{DynamicResource WindowBg}">
 
   <DockPanel>
     <!-- Header -->
-    <Border DockPanel.Dock="Top" Background="White" BorderBrush="#E1E4E8" BorderThickness="0,0,0,1" Padding="14,8">
+    <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="14,8">
       <Grid ColumnDefinitions="Auto,Auto,*,Auto">
         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,16,0">
           <Image Source="/Assets/icon-256.png" Width="22" Height="22" RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -19,7 +19,7 @@
         <Button Grid.Column="1" Content="Open root…" Command="{Binding OpenRootCommand}" IsEnabled="{Binding !IsBusy}" />
         <!-- Selectable; a double-click opens the root in the file manager (handler in code-behind). -->
         <SelectableTextBlock Grid.Column="2" x:Name="RootTitleText" Text="{Binding RootTitle}" VerticalAlignment="Center" Margin="12,0"
-                             TextTrimming="CharacterEllipsis" Foreground="#3D4450" Cursor="IBeam"
+                             TextTrimming="CharacterEllipsis" Foreground="{DynamicResource InkBody}" Cursor="IBeam"
                              ToolTip.Tip="Double-click to open the root in the file manager" />
         <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
           <Button Content="Settings" Command="{Binding OpenSettingsCommand}" IsEnabled="{Binding CanAct}" />
@@ -31,13 +31,13 @@
     </Border>
 
     <!-- Status bar -->
-    <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Padding="14,6">
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="14,6">
       <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
         <ProgressBar Grid.Column="0" Width="160" Minimum="0" Maximum="100" Value="{Binding Progress}"
                      IsIndeterminate="{Binding !ProgressKnown}" IsVisible="{Binding IsBusy}" Margin="0,0,12,0" VerticalAlignment="Center" />
         <StackPanel Grid.Column="1" VerticalAlignment="Center">
           <TextBlock Text="{Binding Status}" TextTrimming="CharacterEllipsis" FontSize="12.5" />
-          <TextBlock Text="{Binding CatalogInfo}" FontSize="12" Foreground="#9B1C1C" IsVisible="{Binding CatalogInfo, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Text="{Binding CatalogInfo}" FontSize="12" Foreground="{DynamicResource InkDanger}" IsVisible="{Binding CatalogInfo, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel>
         <Button Grid.Column="2" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}" Margin="12,0" />
         <ToggleButton Grid.Column="3" IsVisible="{Binding Jobs, Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -54,13 +54,13 @@
     </Border>
 
     <!-- Jobs -->
-    <Border x:Name="JobsPanel" DockPanel.Dock="Bottom" Background="#FAFBFC" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Height="230"
+    <Border x:Name="JobsPanel" DockPanel.Dock="Bottom" Background="{DynamicResource PanelAltBg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Height="230"
             IsVisible="{Binding Jobs.IsOpen, FallbackValue=False}">
       <DockPanel DataContext="{Binding Jobs}" x:DataType="vm:JobsViewModel">
         <!-- Grip: drag to resize the panel. -->
         <Border x:Name="JobsGrip" DockPanel.Dock="Top" Height="8" Background="Transparent" Cursor="SizeNorthSouth"
                 ToolTip.Tip="Drag to resize">
-          <Border Width="36" Height="4" CornerRadius="2" Background="#C9CED6" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <Border Width="36" Height="4" CornerRadius="2" Background="{DynamicResource Grip}" HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Border>
         <DockPanel Margin="14,0,14,6">
         <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="0,0,0,6">
@@ -76,12 +76,12 @@
           <ItemsControl ItemsSource="{Binding Items}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:JobViewModel">
-                <Border BorderBrush="#ECEEF1" BorderThickness="0,0,0,1" Padding="4,4">
+                <Border BorderBrush="{DynamicResource LineSoft}" BorderThickness="0,0,0,1" Padding="4,4">
                   <Grid ColumnDefinitions="64,*,140,140,32">
                     <TextBlock Grid.Column="0" Text="{Binding Kind}" Classes="label" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                       <TextBlock Text="{Binding Title}" Classes="mono" FontSize="12.5" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
-                      <TextBlock Text="{Binding Detail}" FontSize="11.5" Foreground="#5F6773" TextTrimming="CharacterEllipsis"
+                      <TextBlock Text="{Binding Detail}" FontSize="11.5" Foreground="{DynamicResource InkSubtle}" TextTrimming="CharacterEllipsis"
                                  ToolTip.Tip="{Binding Detail}" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </StackPanel>
                     <TextBlock Grid.Column="2" Text="{Binding State}" Foreground="{Binding StateBrush}" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" />
@@ -103,13 +103,13 @@
 
     <Grid ColumnDefinitions="*,Auto,340">
       <!-- Tree -->
-      <DockPanel Grid.Column="0" Background="White">
+      <DockPanel Grid.Column="0" Background="{DynamicResource PanelBg}">
         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,110,110" Margin="16,8,16,6">
           <TextBlock Grid.Column="0" Text="Name" Classes="label" />
           <TextBlock Grid.Column="1" Text="Made" Classes="label" HorizontalAlignment="Right" />
           <TextBlock Grid.Column="2" Text="Checked" Classes="label" HorizontalAlignment="Right" />
         </Grid>
-        <Border DockPanel.Dock="Bottom" BorderBrush="#E1E4E8" BorderThickness="0,1,0,0" Padding="16,8">
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="16,8">
           <WrapPanel>
             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0">
               <c:HealthIcon Health="{x:Static core:Health.Intact}" Width="14" Height="14" />
@@ -172,9 +172,9 @@
                 <c:HealthIcon Grid.Column="0" Health="{Binding Health}" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="{Binding Weight}" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" Margin="0,0,12,0" />
-                <TextBlock Grid.Column="2" Text="{Binding Made}" FontSize="12.5" Foreground="#5F6773"
+                <TextBlock Grid.Column="2" Text="{Binding Made}" FontSize="12.5" Foreground="{DynamicResource InkSubtle}"
                            HorizontalAlignment="Right" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="3" Text="{Binding Checked}" FontSize="12.5" Foreground="#5F6773"
+                <TextBlock Grid.Column="3" Text="{Binding Checked}" FontSize="12.5" Foreground="{DynamicResource InkSubtle}"
                            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" />
               </Grid>
             </TreeDataTemplate>
@@ -182,10 +182,10 @@
         </TreeView>
       </DockPanel>
 
-      <GridSplitter Grid.Column="1" Width="1" Background="#E1E4E8" ResizeDirection="Columns" />
+      <GridSplitter Grid.Column="1" Width="1" Background="{DynamicResource Line}" ResizeDirection="Columns" />
 
       <!-- Detail pane -->
-      <ScrollViewer Grid.Column="2" Background="#FBFBFC">
+      <ScrollViewer Grid.Column="2" Background="{DynamicResource DetailBg}">
         <StackPanel Margin="20" Spacing="4" IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
           <TextBlock Text="{Binding Selected.KindLabel}" Classes="label" />
           <TextBlock Text="{Binding Selected.FullPath}" Classes="mono" FontSize="14" TextWrapping="Wrap" Margin="0,0,0,6" />
@@ -193,7 +193,7 @@
             <c:HealthIcon Health="{Binding Selected.Health}" Width="20" Height="20" />
             <TextBlock Text="{Binding Selected.HealthLabel}" FontWeight="SemiBold" VerticalAlignment="Center" />
           </StackPanel>
-          <TextBlock Text="{Binding Selected.Summary}" TextWrapping="Wrap" Foreground="#3D4450" Margin="0,8,0,14" />
+          <TextBlock Text="{Binding Selected.Summary}" TextWrapping="Wrap" Foreground="{DynamicResource InkBody}" Margin="0,8,0,14" />
 
           <TextBlock Text="Coverage" Classes="label" />
           <TextBlock Text="{Binding Selected.Coverage}" TextWrapping="Wrap" Margin="0,0,0,10" />

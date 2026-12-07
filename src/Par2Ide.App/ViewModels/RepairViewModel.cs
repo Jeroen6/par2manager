@@ -158,9 +158,9 @@ public sealed partial class RepairViewModel : ObservableObject
 
 public sealed partial class RepairSetViewModel(SetAssessment assessment) : ObservableObject
 {
-    private static readonly IBrush Green = new SolidColorBrush(Color.Parse("#2E7D32"));
-    private static readonly IBrush Red = new SolidColorBrush(Color.Parse("#C62828"));
-    private static readonly IBrush Grey = new SolidColorBrush(Color.Parse("#5F6773"));
+    private static IBrush Green => ThemeColors.Ok;
+    private static IBrush Red => ThemeColors.Bad;
+    private static IBrush Grey => ThemeColors.Subtle;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Verdict), nameof(VerdictBrush), nameof(Detail), nameof(Checked), nameof(Files))]
     private SetAssessment _assessment = assessment;
@@ -209,9 +209,9 @@ public sealed partial class RepairSetViewModel(SetAssessment assessment) : Obser
 
 public sealed class RepairFileViewModel(DamagedFile file)
 {
-    private static readonly IBrush Bitrot = new SolidColorBrush(Color.Parse("#C62828"));
-    private static readonly IBrush Edit = new SolidColorBrush(Color.Parse("#AD1457"));
-    private static readonly IBrush Gone = new SolidColorBrush(Color.Parse("#37474F"));
+    private static IBrush Bitrot => ThemeColors.Bad;
+    private static IBrush Edit => ThemeColors.Edit;
+    private static IBrush Gone => ThemeColors.Gone;
 
     public string Name => file.RelPath;
 

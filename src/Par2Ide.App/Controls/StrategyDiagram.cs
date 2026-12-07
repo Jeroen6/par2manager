@@ -27,6 +27,9 @@ public sealed class StrategyDiagram : Control
         AffectsRender<StrategyDiagram>(OptionsProperty, ConfigProperty);
     }
 
+    /// <summary>Set colours are chosen when the example is laid out, so a theme change lays it out again.</summary>
+    public StrategyDiagram() => ActualThemeVariantChanged += (_, _) => { InvalidateMeasure(); InvalidateVisual(); };
+
     public PlanOptions? Options { get => GetValue(OptionsProperty); set => SetValue(OptionsProperty, value); }
     public RootConfig? Config { get => GetValue(ConfigProperty); set => SetValue(ConfigProperty, value); }
 
@@ -56,12 +59,16 @@ public sealed class StrategyDiagram : Control
     private static RootConfig ExampleLimits(RootConfig c) =>
         c with { LargeFileBytes = 16 * GB, LargeFolderBytes = 40 * GB, SmallFolderBytes = 500 * MB };
 
-    private static readonly IBrush[] Palette =
-        new[] { "#1565C0", "#2E7D32", "#C62828", "#8A5300", "#6A1B9A", "#00838F", "#AD1457", "#4E5B31", "#5D4037", "#283593" }
-            .Select(c => (IBrush)new SolidColorBrush(Color.Parse(c))).ToArray();
-
-    private static readonly IPen Guide = new Pen(new SolidColorBrush(Color.Parse("#E3E6EA")), 1);
-    private static readonly IBrush Frame = new SolidColorBrush(Color.Parse("#E1E4E8"));
+    // Light / dark: the diagram's frame, guides and placeholder bars.
+    private bool Dark => ThemeColors.IsDarkFor(this);
+    private IBrush Two(string light, string dark) => ThemeColors.Brush(Dark ? dark : light);
+    private IBrush Paper => Two("#FFFFFF", "#22252A");
+    private IPen Guide => new Pen(Two("#E3E6EA", "#33383F"), 1);
+    private IBrush Frame => Two("#E1E4E8", "#363B43");
+    private IBrush TagInk => Two("#5F6773", "#9EA6B0");
+    private IBrush FolderBar => Two("#B9C0C9", "#4E555F");
+    private IBrush FolderInk => Two("#9AA3AE", "#7D8692");
+    private IBrush FileBar => Two("#DDE1E6", "#3A3F47");
 
     private enum Kind { Folder, File, Par2 }
 
@@ -89,7 +96,7 @@ public sealed class StrategyDiagram : Control
     /// </summary>
     public override void Render(DrawingContext context)
     {
-        context.DrawRectangle(Brushes.White, new Pen(Frame, 1), new Rect(Bounds.Size).Deflate(0.5), 6, 6);
+        context.DrawRectangle(Paper, new Pen(Frame, 1), new Rect(Bounds.Size).Deflate(0.5), 6, 6);
         for (int i = 0; i < _lines.Count; i++)
         {
             var line = _lines[i];
@@ -117,7 +124,7 @@ public sealed class StrategyDiagram : Control
                     break;
                 case Kind.Par2:
                     var c = ((ISolidColorBrush)line.Brush!).Color;
-                    context.DrawRectangle(new SolidColorBrush(c, 0.10), null,
+                    context.DrawRectangle(new SolidColorBrush(c, Dark ? 0.16 : 0.10), null,
                         new Rect(x - 2, y + 1, Math.Max(0, Bounds.Width - x - Pad + 2), RowHeight - 2), 4, 4);
                     Shield(context, x + 6, mid, line.Brush!);
                     context.DrawRectangle(line.Brush, null, new Rect(x + 18, mid - 3.5, line.Width, 7), 3.5, 3.5);
@@ -128,10 +135,9 @@ public sealed class StrategyDiagram : Control
         }
     }
 
-    private static readonly IBrush TagInk = new SolidColorBrush(Color.Parse("#5F6773"));
 
     /// <summary>The size label: the only text in the diagram, so the exceptions can be told apart.</summary>
-    private static void DrawTag(DrawingContext context, string? tag, double x, double mid)
+    private void DrawTag(DrawingContext context, string? tag, double x, double mid)
     {
         if (tag is null) return;
         var ft = new FormattedText(tag, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
@@ -142,18 +148,16 @@ public sealed class StrategyDiagram : Control
     private static string Size(long b) =>
         b >= GB ? $"{b / (double)GB:0.#} GB" : $"{b / (double)MB:0} MB";
 
-    private static readonly IBrush FolderBar = new SolidColorBrush(Color.Parse("#B9C0C9"));
-    private static readonly IBrush FolderInk = new SolidColorBrush(Color.Parse("#9AA3AE"));
-    private static readonly IBrush FileBar = new SolidColorBrush(Color.Parse("#DDE1E6"));
 
     private static Geometry FolderGlyph(double x, double mid) =>
         Geometry.Parse(FormattableString.Invariant($"M{x},{mid - 5} h5 l2,2 h7 v8 h-14 z"));
 
-    private static void Shield(DrawingContext context, double cx, double cy, IBrush fill)
+    private void Shield(DrawingContext context, double cx, double cy, IBrush fill)
     {
         using var _ = context.PushTransform(Matrix.CreateTranslation(cx, cy));
         context.DrawGeometry(fill, null, ShieldShape);
-        context.DrawGeometry(null, new Pen(Brushes.White, 1.6, lineCap: PenLineCap.Round), ShieldPlus);
+        // Dark theme: the set colours are light, so the + is drawn in the background colour.
+        context.DrawGeometry(null, new Pen(Two("#FFFFFF", "#1A1C20"), 1.6, lineCap: PenLineCap.Round), ShieldPlus);
     }
 
     private static readonly Geometry ShieldShape = Geometry.Parse("M0,-7 L6,-4.8 L6,0.4 C6,4.3 3,6.4 0,7.7 C-3,6.4 -6,4.3 -6,0.4 L-6,-4.8 Z");
@@ -177,7 +181,7 @@ public sealed class StrategyDiagram : Control
         var plan = new CreatePlanner(ExampleLimits(config)) { MemoryBudgetMB = 1024 }.Plan(index, "", options);
 
         var brushOf = new Dictionary<PlannedSet, IBrush>();
-        for (int i = 0; i < plan.Sets.Count; i++) brushOf[plan.Sets[i]] = Palette[i % Palette.Length];
+        for (int i = 0; i < plan.Sets.Count; i++) brushOf[plan.Sets[i]] = ThemeColors.Set(i, Dark);
         var setOf = plan.Sets.SelectMany(s => s.Files.Select(f => (f.RelPath, Set: s))).ToDictionary(x => x.RelPath, x => x.Set);
 
         // Labels from the dialog's limits on the cases that trigger an exception.
