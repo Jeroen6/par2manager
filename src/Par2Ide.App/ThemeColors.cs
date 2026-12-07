@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Styling;
 using Par2Ide.Core.Indexing;
 
@@ -37,7 +38,7 @@ public static class ThemeColors
         [Health.Damaged] = (Color.Parse("#C62828"), Color.Parse("#E53935")),
     };
 
-    public static Color Health(Health h, bool dark) => dark ? HealthColors[h].Dark : HealthColors[h].Light;
+    public static Color HealthColor(Health h, bool dark) => dark ? HealthColors[h].Dark : HealthColors[h].Light;
 
     // Named colours used by view models (job and repair states, plan tree).
     public static IBrush Accent => Pick("#0B6E75", "#4FC1C9");

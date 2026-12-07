@@ -47,7 +47,7 @@ public sealed class HealthIcon : Control
         var scale = Math.Min(Bounds.Width, Bounds.Height) / 18.0;
         using var _ = context.PushTransform(Matrix.CreateScale(scale, scale));
         var center = new Point(9, 9);
-        var color = new SolidColorBrush(ThemeColors.Health(h, ThemeColors.IsDarkFor(this)));
+        var color = new SolidColorBrush(ThemeColors.HealthColor(h, ThemeColors.IsDarkFor(this)));
         var white = new Pen(Brushes.White, 1.8, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
         switch (h)
         {
