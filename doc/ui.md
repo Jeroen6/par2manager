@@ -69,6 +69,11 @@ updates as each verify ends (after creates and repairs the root is re-indexed on
   verify = the data scan (*Loading…* before it); create = *Computing*; repair = *Checking* 0–30%, *Solving* 30–35%,
   *Rebuilding* 35–80%, *Re-checking* 80–100%.
 - The same set is never queued twice for the same job kind.
+- **Quitting or opening another root with jobs running or queued** asks first: "*2 jobs running and 3 queued for this
+  root. Quitting stops them…*", with *Keep running* as the default answer and *Stop jobs and quit* (or *…and open*).
+  Stopping cancels every job and waits for them to end (at most 15 s), so a cancelled create removes its partial par2
+  files before the catalog closes. When a repair is running, the question says what stopping it halfway can leave.
+  A system shutdown cannot be held up: the jobs are stopped and the app closes.
 - **Tree updates per job:** a finished verify updates health at once; a finished create or repair re-reads the
   folders it wrote to, so its files turn *intact* (or *never verified* when the new par2 files did not read back intact) without waiting for the queue. The whole root
   is re-indexed once no create or repair is left.

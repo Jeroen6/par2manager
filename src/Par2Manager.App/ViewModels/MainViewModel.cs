@@ -68,6 +68,9 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Set by the window: asks a yes/no question.</summary>
     public Func<string, string, Task<bool>>? Confirm { get; set; }
 
+    /// <summary>Set by the window: asks before stopping jobs (action, text, the safe answer, which is the default).</summary>
+    public Func<string, string, string, Task<bool>>? ConfirmStop { get; set; }
+
     /// <summary>Shows the repair dialog; null when cancelled.</summary>
     public Func<RepairViewModel, Task<RepairChoice?>>? ShowRepair { get; set; }
 
@@ -86,9 +89,7 @@ public sealed partial class MainViewModel : ObservableObject
     public async Task OpenRootAsync(string path)
     {
         if (IsBusy) return;
-        if (Jobs is { HasActive: true } && Confirm is not null &&
-            !await Confirm("Open another root", "Jobs are still running or queued for this root. Cancel them and open the other root?"))
-            return;
+        if (!await ConfirmStopJobsAsync("Stop jobs and open", "Opening another root")) return;
         Close();
         await Run($"Opening {path}", async ct =>
         {
@@ -372,6 +373,57 @@ public sealed partial class MainViewModel : ObservableObject
             _reindexAfterJobs = false;
             await Run("Indexing", ReindexCore);
         }
+    }
+
+    /// <summary>How long stopping jobs may take: the engine is killed at once, a cancelled create then removes its
+    /// partial par2 files.</summary>
+    private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>Jobs are running or queued for this root.</summary>
+    public bool HasActiveJobs => _queue is { IsIdle: false };
+
+    /// <summary>
+    /// Asks before something that stops this root's jobs (quitting, opening another root). When the user agrees, the
+    /// jobs are cancelled and awaited, so a cancelled create gets to remove its partial par2 files before the catalog
+    /// closes. True when there were no jobs or they have been stopped; false when the user keeps them running.
+    /// </summary>
+    public async Task<bool> ConfirmStopJobsAsync(string action, string what)
+    {
+        if (_queue is not { IsIdle: false } queue) return true;
+        if (ConfirmStop is null || !await ConfirmStop(action, StopJobsText(queue, what), "Keep running")) return false;
+        Status = "Stopping jobs…";
+        queue.CancelAll();
+        try { await queue.WhenIdleAsync().WaitAsync(StopTimeout); }
+        catch (TimeoutException) { }
+        return true;
+    }
+
+    /// <summary>The system is shutting down and the window cannot ask: stop the jobs and give them a moment to clean up.</summary>
+    public void StopJobsNow()
+    {
+        if (_queue is not { } queue) return;
+        queue.CancelAll();
+        var until = DateTime.UtcNow + StopTimeout;
+        while (!queue.IsIdle && DateTime.UtcNow < until) Thread.Sleep(50);
+    }
+
+    private static string StopJobsText(JobQueue queue, string what)
+    {
+        var active = queue.Jobs.Where(j => !j.IsFinished).ToList();
+        int running = active.Count(j => j.State == JobState.Running), queued = active.Count - running;
+        string Jobs(int n) => n == 1 ? "1 job" : $"{n} jobs";
+        var count = (running, queued) switch
+        {
+            (> 0, > 0) => $"{Jobs(running)} running and {queued} queued",
+            (> 0, _) => $"{Jobs(running)} running",
+            _ => $"{Jobs(queued)} queued",
+        };
+        var text = $"{count} for this root. {what} stops them. Nothing is recorded for a stopped job; it can simply run "
+            + "again, and a stopped create removes its partial par2 files.";
+        if (active.Any(j => j.Kind == JobKind.Repair && j.State == JobState.Running))
+            text += "\n\nA repair is running. Stopped halfway, it can leave an incomplete file, with the damaged original "
+                + "kept next to it as <name>.1; run the repair again to finish it.";
+        return text;
     }
 
     /// <summary>Closes the root; a healthy catalog is backed up.</summary>

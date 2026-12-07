@@ -7,10 +7,12 @@ namespace Par2Manager.App.Views;
 internal static class Dialogs
 {
     /// <summary>A small modal yes/no question.</summary>
-    public static async Task<bool> ConfirmAsync(Window owner, string title, string text)
+    /// <param name="cancelText">The safe answer; with <paramref name="safeIsDefault"/> it is also what Enter picks.</param>
+    public static async Task<bool> ConfirmAsync(Window owner, string title, string text, string cancelText = "Cancel",
+        bool safeIsDefault = false)
     {
-        var yes = new Button { Content = title, Classes = { "primary" }, IsDefault = true };
-        var no = new Button { Content = "Cancel", IsCancel = true };
+        var yes = new Button { Content = title, Classes = { "primary" }, IsDefault = !safeIsDefault };
+        var no = new Button { Content = cancelText, IsCancel = true, IsDefault = safeIsDefault };
         var dialog = new Window
         {
             Title = title,

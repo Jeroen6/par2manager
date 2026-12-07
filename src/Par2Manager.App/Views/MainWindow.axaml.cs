@@ -15,6 +15,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Closing += OnClosing;
         // Job state colours come from code; health icons and diagrams redraw themselves.
         ActualThemeVariantChanged += (_, _) => (DataContext as MainViewModel)?.Jobs?.Recolour();
         RootTitleText.AddHandler(InputElement.DoubleTappedEvent, RootTitleDoubleTapped, RoutingStrategies.Bubble, handledEventsToo: true);
@@ -55,10 +56,42 @@ public sealed partial class MainWindow : Window
             if (DataContext is not MainViewModel vm) return;
             vm.PickFolder = PickFolder;
             vm.Confirm = (title, text) => Dialogs.ConfirmAsync(this, title, text);
+            vm.ConfirmStop = (action, text, keep) => Dialogs.ConfirmAsync(this, action, text, keep, safeIsDefault: true);
             vm.ShowRepair = repair => new RepairWindow { DataContext = repair }.ShowDialog<RepairChoice?>(this);
             vm.ConfirmPlan = plan => new PlanWindow { DataContext = plan }.ShowDialog<Core.Planning.CreatePlan?>(this);
             vm.ShowSettings = settings => new SettingsWindow { DataContext = settings }.ShowDialog<Core.Catalog.RootConfig?>(this);
         };
+    }
+
+    /// <summary>Set once the user agreed to stop the jobs; the next close goes through.</summary>
+    private bool _closeAgreed;
+
+    /// <summary>The question is open: another close request (taskbar, Alt+F4) does not ask twice.</summary>
+    private bool _asking;
+
+    /// <summary>Quitting with jobs running or queued asks first (the safe answer, keep running, is the default). A system
+    /// shutdown cannot be held up: the jobs are stopped and the window closes.</summary>
+    private async void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_closeAgreed || DataContext is not MainViewModel { HasActiveJobs: true } vm) return;
+        if (e.CloseReason == WindowCloseReason.OSShutdown)
+        {
+            vm.StopJobsNow();
+            return;
+        }
+        e.Cancel = true;
+        if (_asking) return;
+        _asking = true;
+        try
+        {
+            if (!await vm.ConfirmStopJobsAsync("Stop jobs and quit", "Quitting")) return;
+        }
+        finally
+        {
+            _asking = false;
+        }
+        _closeAgreed = true;
+        Close();
     }
 
     private async Task<string?> PickFolder()
