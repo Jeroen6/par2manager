@@ -154,6 +154,15 @@ public sealed class ParideFolder : IDisposable
         return index;
     }
 
+    /// <summary>Re-reads a few folders after a create or repair (see <see cref="RootIndexer.Refresh"/>) and saves the
+    /// result. Not logged: the full index that follows the queue is.</summary>
+    public RootIndex Refresh(RootIndex index, IEnumerable<string> folders)
+    {
+        var refreshed = RootIndexer.Refresh(index, folders, new IndexOptions { ExcludedFileNames = Config.ExcludedNames });
+        Store.SaveIndex(refreshed, DateTime.UtcNow);
+        return refreshed;
+    }
+
     public void RecordVerify(VerifyRecord record, string? par2File)
     {
         Store.RecordVerify(record);

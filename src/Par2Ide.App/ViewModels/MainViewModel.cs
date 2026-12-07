@@ -23,6 +23,12 @@ public sealed partial class MainViewModel : ObservableObject
     private JobQueue? _queue;
     private bool _reindexAfterJobs;
 
+    /// <summary>Per-job refreshes run one at a time, each on the index the previous one left.</summary>
+    private readonly SemaphoreSlim _refreshGate = new(1, 1);
+
+    /// <summary>Raised by every full index; a refresh started on an older index is dropped.</summary>
+    private int _indexGeneration;
+
     /// <summary>The job list of the open root.</summary>
     [ObservableProperty] private JobsViewModel? _jobs;
 
@@ -115,6 +121,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (_paride is null) return;
         Status = $"Indexing {_paride.RootPath}";
         _index = await Task.Run(_paride.Index, ct);
+        _indexGeneration++;
         RebuildTree();
         Status = $"Indexed {_index.Files.Count:N0} files and {_index.Sets.Count:N0} sets in {_index.Duration.TotalSeconds:0.0} s";
     }
@@ -289,8 +296,9 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// A job ended. A verify only changes health, so the tree is rebuilt; create and repair change files, so the
-    /// root is re-indexed once no create or repair is left in the queue.
+    /// A job ended. A verify only changes health, so the tree is rebuilt. A create or repair changes files: the
+    /// folders it wrote to are re-read at once so the tree shows the result, and the whole root is re-indexed once
+    /// no create or repair is left in the queue.
     /// </summary>
     private void OnJobFinished(Job job)
     {
@@ -299,11 +307,34 @@ public sealed partial class MainViewModel : ObservableObject
             RebuildTree();
             return;
         }
+        if (job.Touches.Count > 0) _ = RefreshAfter(job);
         _reindexAfterJobs = true;
         if (_queue is not null && !_queue.Jobs.Any(j => !j.IsFinished && j.IsExclusive) && !IsBusy)
         {
             _reindexAfterJobs = false;
             _ = Run("Indexing", ReindexCore);
+        }
+    }
+
+    private async Task RefreshAfter(Job job)
+    {
+        await _refreshGate.WaitAsync();
+        try
+        {
+            if (_paride is not { } paride || _index is not { } index) return;
+            int generation = _indexGeneration;
+            var refreshed = await Task.Run(() => paride.Refresh(index, job.Touches));
+            if (generation != _indexGeneration || !ReferenceEquals(paride, _paride)) return; // a full index came first
+            _index = refreshed;
+            RebuildTree();
+        }
+        catch (Exception e)
+        {
+            Status = $"Could not update the tree after {job.Title}: {e.Message}";
+        }
+        finally
+        {
+            _refreshGate.Release();
         }
     }
 

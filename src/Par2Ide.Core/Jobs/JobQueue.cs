@@ -19,13 +19,15 @@ public sealed record JobContext(CancellationToken Token, IProgress<Par2Progress>
 /// <summary>One unit of work in a <see cref="JobQueue"/>: one par2 set verified, created or repaired.</summary>
 public sealed class Job
 {
-    internal Job(int id, JobKind kind, string title, string? target, Func<JobContext, Task<JobOutcome>> work)
+    internal Job(int id, JobKind kind, string title, string? target, Func<JobContext, Task<JobOutcome>> work,
+        IReadOnlyList<string>? touches)
     {
         Id = id;
         Kind = kind;
         Title = title;
         Target = target;
         Work = work;
+        Touches = touches ?? [];
     }
 
     public int Id { get; }
@@ -36,6 +38,9 @@ public sealed class Job
 
     /// <summary>Identifies the work for de-duplication (the same set is not queued twice); null = never a duplicate.</summary>
     public string? Target { get; }
+
+    /// <summary>Folders (relative to the root) whose files the job writes; refreshed in the index when it ends.</summary>
+    public IReadOnlyList<string> Touches { get; }
 
     public JobState State { get; internal set; }
     public double Percent { get; internal set; }
@@ -80,7 +85,8 @@ public sealed class JobQueue(Func<int> verifySlots) : IDisposable
     public bool IsIdle { get { lock (_gate) return !_jobs.Any(j => !j.IsFinished); } }
 
     /// <summary>Queues work; returns the job already waiting or running for the same target instead of a duplicate.</summary>
-    public Job Enqueue(JobKind kind, string title, Func<JobContext, Task<JobOutcome>> work, string? target = null)
+    public Job Enqueue(JobKind kind, string title, Func<JobContext, Task<JobOutcome>> work, string? target = null,
+        IReadOnlyList<string>? touches = null)
     {
         Job job;
         lock (_gate)
@@ -88,7 +94,7 @@ public sealed class JobQueue(Func<int> verifySlots) : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (target is not null && _jobs.FirstOrDefault(j => !j.IsFinished && j.Kind == kind && j.Target == target) is { } existing)
                 return existing;
-            job = new Job(_nextId++, kind, title, target, work);
+            job = new Job(_nextId++, kind, title, target, work, touches);
             _jobs.Add(job);
         }
         Changed?.Invoke(job);

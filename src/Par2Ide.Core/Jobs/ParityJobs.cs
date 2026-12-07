@@ -30,7 +30,7 @@ public static class ParityJobs
             return c.Success
                 ? JobOutcome.Ok($"{set.Files.Count:N0} file{(set.Files.Count == 1 ? "" : "s")}, {set.RecoveryBlocks:N0} recovery blocks.")
                 : new JobOutcome(c.Problem ?? $"par2 failed ({c.Engine.ExitCode}).", Failed: true);
-        }, target: set.Par2Path);
+        }, target: set.Par2Path, touches: [RootIndexer.DirName(set.Par2Path)]);
 
     public static Job Repair(this JobQueue queue, ParideFolder paride, Par2Engine engine, ParSet set, bool keepOriginals) =>
         queue.Enqueue(JobKind.Repair, set.Par2Files[0], async ctx =>
@@ -39,7 +39,14 @@ public static class ParityJobs
             if (!o.Success) return new JobOutcome("Repair did not complete; the set is still damaged.", Failed: true);
             var what = o.Repaired.Count == 1 ? o.Repaired[0] : $"{o.Repaired.Count} files";
             return JobOutcome.Ok(o.KeptOriginals.Count > 0 ? $"Repaired {what}; originals kept as .damaged." : $"Repaired {what}.");
-        }, target: set.RecoverySetId.ToString());
+        }, target: set.RecoverySetId.ToString(), touches: Folders(set));
+
+    /// <summary>The folders of a set's par2 files and of its data files (a repair writes both).</summary>
+    public static IReadOnlyList<string> Folders(ParSet set) =>
+        set.Par2Files.Select(RootIndexer.DirName)
+            .Concat(set.Members.Select(m => m.ResolvedRelPath ?? RootIndexer.Resolve(set.BasePath, m.Name))
+                .OfType<string>().Select(RootIndexer.DirName))
+            .Distinct(StringComparer.Ordinal).ToList();
 
     private static string Blocks(int n) => n == 1 ? "1 block" : $"{n:N0} blocks";
 }

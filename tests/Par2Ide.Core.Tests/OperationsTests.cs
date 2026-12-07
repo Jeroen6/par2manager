@@ -241,6 +241,55 @@ public sealed class OperationsTests
     }
 
     [TestMethod]
+    public async Task Refresh_after_a_create_adds_the_new_set_and_keeps_the_others()
+    {
+        using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());
+        Directory.CreateDirectory(P("docs/sub"));
+        File.WriteAllBytes(P("docs/manual.pdf"), new byte[20_000]);
+        File.WriteAllBytes(P("docs/sub/deep.txt"), new byte[5_000]); // a subfolder: not part of the refresh
+        var before = paride.Index();
+        var photos = before.Sets.Single();
+
+        var plan = new CreatePlanner(paride.Config).Plan(before, "docs/manual.pdf", PlanMode.PerFile);
+        using var queue = new JobQueue(() => 1);
+        var create = queue.Create(paride, _engine!, plan.Sets.Single(), plan);
+        await queue.WhenIdleAsync();
+        Assert.AreEqual(JobState.Succeeded, create.State, create.Result);
+        CollectionAssert.AreEqual(new[] { "docs" }, create.Touches.ToArray());
+
+        var after = paride.Refresh(before, create.Touches);
+        Assert.AreEqual(2, after.Sets.Count);
+        Assert.IsTrue(after.Sets.Contains(photos), "a set outside the refreshed folders is kept as it was");
+        Assert.IsTrue(after.Coverage.ContainsKey("docs/manual.pdf"));
+        Assert.IsTrue(after.Files.ContainsKey("docs/sub/deep.txt"), "files in subfolders stay in the index");
+
+        var full = paride.Index();
+        CollectionAssert.AreEquivalent(full.Files.Keys.ToList(), after.Files.Keys.ToList());
+        CollectionAssert.AreEquivalent(full.Coverage.Keys.ToList(), after.Coverage.Keys.ToList());
+        CollectionAssert.AreEquivalent(full.Sets.Select(x => x.Par2Files[0]).ToList(), after.Sets.Select(x => x.Par2Files[0]).ToList());
+    }
+
+    [TestMethod]
+    public async Task Refresh_after_a_repair_finds_the_restored_file()
+    {
+        using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());
+        File.Delete(P("photos/a.jpg"));
+        var before = paride.Index();
+        var set = before.Sets.Single();
+        Assert.IsFalse(before.Files.ContainsKey("photos/a.jpg"));
+
+        using var queue = new JobQueue(() => 1);
+        var repair = queue.Repair(paride, _engine!, set, keepOriginals: true);
+        await queue.WhenIdleAsync();
+        Assert.AreEqual(JobState.Succeeded, repair.State, repair.Result);
+
+        var after = paride.Refresh(before, repair.Touches);
+        Assert.IsTrue(after.Files.ContainsKey("photos/a.jpg"));
+        Assert.IsTrue(after.Coverage.ContainsKey("photos/a.jpg"));
+        Assert.AreEqual(Health.Intact, Node(CoverageTree.Build(after, paride.HealthContext()), "photos/a.jpg").Health);
+    }
+
+    [TestMethod]
     public async Task Create_jobs_report_progress_while_running()
     {
         var bytes = new byte[40 << 20];

@@ -31,13 +31,52 @@ public static class RootIndexer
         options ??= new IndexOptions();
         var sw = Stopwatch.StartNew();
         rootPath = Path.GetFullPath(rootPath);
+        return Assemble(rootPath, Walk(rootPath, options), [], [], options, sw);
+    }
 
-        var all = Walk(rootPath, options);
+    /// <summary>
+    /// Updates an index after work in a few folders (a create or a repair): only those folders are listed again
+    /// (not their subfolders) and only the par2 files of sets that have a par2 file there are read again. Every other
+    /// set is kept as it was. A later full <see cref="Index"/> catches anything this misses, such as a multi-folder
+    /// set elsewhere that covers a repaired file.
+    /// </summary>
+    public static RootIndex Refresh(RootIndex index, IEnumerable<string> folders, IndexOptions? options = null)
+    {
+        options ??= new IndexOptions();
+        var sw = Stopwatch.StartNew();
+        var dirs = new HashSet<string>(folders, options.PathComparer);
+        bool InDirs(string rel) => dirs.Contains(DirName(rel));
+
+        // Files outside the folders as they were; inside them as they are now.
+        var all = index.Files.Values.Where(f => !InDirs(f.RelPath)).ToList();
+        foreach (var d in dirs) all.AddRange(WalkFolder(index.RootPath, d, options));
+
+        // Par2 files outside the folders that belong to a set being re-read are read again too.
+        var reread = index.Sets.Where(s => s.Par2Files.Any(InDirs)).ToList();
+        var kept = index.Sets.Except(reread).ToList();
+        var known = new HashSet<string>(all.Select(f => f.RelPath), options.PathComparer);
+        foreach (var rel in reread.SelectMany(s => s.Par2Files).Where(p => !InDirs(p) && !known.Contains(p)))
+        {
+            var fi = new FileInfo(Path.Combine(index.RootPath, rel));
+            if (fi.Exists) all.Add(new FsFile(rel, fi.Length, fi.LastWriteTimeUtc));
+        }
+        // Only par2 files that are not part of a kept set are parsed.
+        var keptPar2 = new HashSet<string>(kept.SelectMany(s => s.Par2Files), options.PathComparer);
+        var unreadable = index.UnreadablePar2Files.Where(p => !InDirs(p)).ToList();
+        return Assemble(index.RootPath, all, kept, keptPar2.Concat(unreadable).ToList(), options, sw, unreadable);
+    }
+
+    /// <summary>Builds the index from a file list. Sets in <paramref name="kept"/> are reused; the par2 files in
+    /// <paramref name="skipPar2"/> are not read (they belong to a kept set, or are known to be unreadable).</summary>
+    private static RootIndex Assemble(string rootPath, IEnumerable<FsFile> all, IReadOnlyList<ParSet> kept,
+        IReadOnlyCollection<string> skipPar2, IndexOptions options, Stopwatch sw, IReadOnlyList<string>? knownUnreadable = null)
+    {
+        var skip = new HashSet<string>(skipPar2, options.PathComparer);
         var files = new Dictionary<string, FsFile>(options.PathComparer);
         var par2 = new List<FsFile>();
         foreach (var f in all)
         {
-            if (f.RelPath.EndsWith(".par2", StringComparison.OrdinalIgnoreCase)) par2.Add(f);
+            if (f.RelPath.EndsWith(".par2", StringComparison.OrdinalIgnoreCase)) { if (!skip.Contains(f.RelPath)) par2.Add(f); }
             else files[f.RelPath] = f;
         }
 
@@ -49,7 +88,7 @@ public static class RootIndexer
 
         // Read every par2 file and group by recovery set ID.
         var groups = new Dictionary<Par2Id, List<(FsFile File, Par2FileContents Contents)>>();
-        var unreadable = new List<string>();
+        var unreadable = new List<string>(knownUnreadable ?? []);
         foreach (var p in par2)
         {
             Par2FileContents contents;
@@ -65,15 +104,17 @@ public static class RootIndexer
             }
         }
 
-        var sets = new List<ParSet>(groups.Count);
+        var sets = new List<ParSet>(kept.Count + groups.Count);
+        var keptIds = new HashSet<Par2Id>(kept.Select(k => k.RecoverySetId));
+        sets.AddRange(kept);
         foreach (var (id, members) in groups)
-            sets.Add(BuildSet(id, members, files, options.PathComparer));
+            if (!keptIds.Contains(id)) sets.Add(BuildSet(id, members, files, options.PathComparer));
         sets.Sort((a, b) => options.PathComparer.Compare(a.Par2Files[0], b.Par2Files[0]));
 
         var coverage = new Dictionary<string, List<ParSet>>(options.PathComparer);
         foreach (var set in sets)
             foreach (var m in set.Members)
-                if (m.ResolvedRelPath is not null)
+                if (m.ResolvedRelPath is not null && files.ContainsKey(m.ResolvedRelPath))
                 {
                     if (!coverage.TryGetValue(m.ResolvedRelPath, out var list)) coverage[m.ResolvedRelPath] = list = [];
                     if (!list.Contains(set)) list.Add(set);
@@ -274,6 +315,23 @@ public static class RootIndexer
         {
             ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory,
             ShouldRecursePredicate = (ref FileSystemEntry entry) => !skip.Contains(entry.FileName.ToString()),
+        };
+        return e.ToList();
+    }
+
+    /// <summary>The files directly in one folder (not its subfolders); none when it is gone or skipped.</summary>
+    private static IEnumerable<FsFile> WalkFolder(string root, string folder, IndexOptions options)
+    {
+        var skip = new HashSet<string>(options.SkipDirectories, StringComparer.OrdinalIgnoreCase);
+        if (folder.Split('/').Any(skip.Contains)) return [];
+        var dir = folder.Length == 0 ? root : Path.Combine(root, folder);
+        if (!Directory.Exists(dir)) return [];
+        var e = new FileSystemEnumerable<FsFile>(dir,
+            (ref FileSystemEntry entry) => new FsFile(
+                Rel(root, entry.ToFullPath()), entry.Length, entry.LastWriteTimeUtc.UtcDateTime),
+            new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint })
+        {
+            ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory,
         };
         return e.ToList();
     }
