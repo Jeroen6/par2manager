@@ -90,6 +90,34 @@ public sealed class SqliteCatalogStoreTests
     }
 
     [TestMethod]
+    public void Verify_kind_round_trips_and_a_version_1_catalog_is_upgraded()
+    {
+        var t = new DateTime(2026, 12, 7, 10, 0, 0, DateTimeKind.Utc);
+        // A version 1 catalog: no kind column.
+        using (var store = SqliteCatalogStore.Open(Db, StorageMedia.Hdd))
+            store.RecordVerify(V(SetA, t));
+        SqliteConnection.ClearAllPools();
+        using (var db = new SqliteConnection($"Data Source={Db};Pooling=False"))
+        {
+            db.Open();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = "ALTER TABLE verify DROP COLUMN kind; UPDATE meta SET value='1' WHERE key='schema_version';";
+            cmd.ExecuteNonQuery();
+        }
+
+        using (var store = SqliteCatalogStore.Open(Db, StorageMedia.Hdd))
+        {
+            Assert.AreEqual(VerifyKind.Full, store.LatestVerifies()[SetA].Kind, "old records were full verifies");
+            store.RecordVerify(V(SetB, t) with { Kind = VerifyKind.AtCreation });
+        }
+        using (var store = SqliteCatalogStore.Open(Db, StorageMedia.Hdd))
+        {
+            Assert.AreEqual(VerifyKind.AtCreation, store.LatestVerifies()[SetB].Kind);
+            Assert.AreEqual(VerifyKind.Full, store.LatestVerifies()[SetA].Kind);
+        }
+    }
+
+    [TestMethod]
     public void Backup_is_a_readable_copy()
     {
         using (var s = SqliteCatalogStore.Open(Db, StorageMedia.Hdd))

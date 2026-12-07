@@ -127,6 +127,7 @@ public sealed partial class NodeViewModel : ObservableObject
             SetText = set is null ? "none" : Describe(set),
             MadeExact = set is null ? "—" : Exact(set.CreatedUtcApprox, "—") + " (par2 file date)",
             CheckedExact = set is null ? "—" : verify is null ? "never verified here"
+                : verify.Kind == VerifyKind.AtCreation ? $"{Exact(verify.FinishedUtc, "")} · at creation"
                 : $"{Exact(verify.FinishedUtc, "")} · {verify.Outcome.ToString().ToLowerInvariant()}",
             Action = ActionFor(f.Health),
             CanVerify = set is not null,
@@ -169,6 +170,8 @@ public sealed partial class NodeViewModel : ObservableObject
             Core.Indexing.Health.Changed => "Changed since its parity was made (size or modification time). Verify shows whether that is an edit or damage.",
             Core.Indexing.Health.Overdue => $"Last verified {RelativeTime.Format(f.LastVerifiedUtc, ctx.NowUtc)}, more than {ctx.VerifyInterval.TotalDays:0} days ago.",
             Core.Indexing.Health.Unverified => "Covered by parity, but never verified here.",
+            _ when v?.Kind == VerifyKind.AtCreation =>
+                $"Parity made {RelativeTime.Format(f.LastVerifiedUtc, ctx.NowUtc)} from this file and read back intact; not verified since.",
             _ => $"Verified {RelativeTime.Format(f.LastVerifiedUtc, ctx.NowUtc)}, no damage.",
         };
     }

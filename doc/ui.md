@@ -71,7 +71,7 @@ updates as each verify ends (after creates and repairs the root is re-indexed on
   *Rebuilding* 35–80%, *Re-checking* 80–100%.
 - The same set is never queued twice for the same job kind.
 - **Tree updates per job:** a finished verify updates health at once; a finished create or repair re-reads the
-  folders it wrote to, so its files turn *never verified* or *intact* without waiting for the queue. The whole root
+  folders it wrote to, so its files turn *intact* (or *never verified* when the new par2 files did not read back intact) without waiting for the queue. The whole root
   is re-indexed once no create or repair is left.
 - Opening another root while jobs are active asks first; closing the app cancels them.
 

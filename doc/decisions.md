@@ -46,3 +46,4 @@
 | 42 | Follow the system theme; colours as named theme resources, code colours with a dark variant | Dark mode without a setting to forget; a single place per colour keeps light and dark in step |
 | 43 | App icon: shield with data blocks, one rotten, above parity blocks; simpler art at 16 and 24 px | The shield already marks par2 sets in the app; the grid at small sizes turned to noise |
 | 44 | Root name in the header is selectable; double-click opens the file manager | Copying the root path and opening it are the two things people do with it |
+| 45 | A create whose par2 files read back intact (every packet's MD5, recovery data included) counts as a check, kind *at creation*; otherwise the set stays never verified | The engine read all data to make the parity, so a verify right after would only repeat it; reading back the parity alone (0.25% of the data) covers the one thing a create does not prove. par2cmdline cannot check par2 files without the data |

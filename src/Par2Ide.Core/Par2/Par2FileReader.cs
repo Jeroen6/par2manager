@@ -53,13 +53,15 @@ public static class Par2FileReader
         ("PAR 2.0\0UniFileN"u8.ToArray(), Par2PacketType.UnicodeFileName),
     ];
 
-    public static Par2FileContents Read(string path)
+    /// <param name="checkRecoveryData">Also read the recovery data and check each recovery packet's MD5 (the whole
+    /// file is read). Used after a create to make sure the par2 files were written intact; indexing skips it.</param>
+    public static Par2FileContents Read(string path, bool checkRecoveryData = false)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
-        return Read(stream, path);
+        return Read(stream, path, checkRecoveryData);
     }
 
-    public static Par2FileContents Read(Stream stream, string path)
+    public static Par2FileContents Read(Stream stream, string path, bool checkRecoveryData = false)
     {
         var result = new Par2FileContents { Path = path, FileLength = stream.Length };
         var header = new byte[HeaderSize];
@@ -99,13 +101,20 @@ public static class Par2FileReader
 
             if (type == Par2PacketType.RecoverySlice)
             {
-                // Recovery data is never read; its checksum is checked by verify, not by indexing.
+                // Indexing never reads recovery data; its checksum is checked by verify, or here on request.
                 if (bodyLength < 4)
                 {
                     result.DamagedPackets++;
                     pos += 8;
                     continue;
                 }
+                if (checkRecoveryData && !StreamedHashMatches(stream, header, bodyLength))
+                {
+                    result.DamagedPackets++;
+                    pos += 8;
+                    continue;
+                }
+                stream.Position = pos + HeaderSize;
                 var exp = new byte[4];
                 if (!ReadExactly(stream, exp))
                     break;
@@ -194,6 +203,24 @@ public static class Par2FileReader
         foreach (var (t, type) in Types)
             if (tag.SequenceEqual(t)) return type;
         return Par2PacketType.Unknown;
+    }
+
+    /// <summary>MD5 of a packet whose body is read in chunks (recovery packets are as large as a block).</summary>
+    private static bool StreamedHashMatches(Stream stream, byte[] header, long bodyLength)
+    {
+        using var md5 = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
+        md5.AppendData(header, 32, 32);
+        var buffer = new byte[(int)Math.Min(bodyLength, 1 << 20)];
+        for (long left = bodyLength; left > 0;)
+        {
+            int n = stream.Read(buffer, 0, (int)Math.Min(left, buffer.Length));
+            if (n <= 0) return false;
+            md5.AppendData(buffer, 0, n);
+            left -= n;
+        }
+        Span<byte> hash = stackalloc byte[16];
+        md5.GetHashAndReset(hash);
+        return hash.SequenceEqual(header.AsSpan(16, 16));
     }
 
     private static bool PacketHashMatches(byte[] header, byte[] body)

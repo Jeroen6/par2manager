@@ -27,9 +27,12 @@ public static class ParityJobs
         queue.Enqueue(JobKind.Create, set.Par2Path, async ctx =>
         {
             var c = await new CreateService(paride, engine).CreateSetAsync(set, plan, ctx.Progress, ctx.Token);
-            return c.Success
-                ? JobOutcome.Ok($"{set.Files.Count:N0} file{(set.Files.Count == 1 ? "" : "s")}, {set.RecoveryBlocks:N0} recovery blocks.")
-                : new JobOutcome(c.Problem ?? $"par2 failed ({c.Engine.ExitCode}).", Failed: true);
+            var what = $"{set.Files.Count:N0} file{(set.Files.Count == 1 ? "" : "s")}, {set.RecoveryBlocks:N0} recovery blocks";
+            if (!c.Success) return new JobOutcome(c.Problem ?? $"par2 failed ({c.Engine.ExitCode}).", Failed: true);
+            // Created, but the par2 files did not read back intact: the set stays never verified.
+            return c.CheckedAtCreation
+                ? JobOutcome.Ok($"{what}; read back intact.")
+                : new JobOutcome($"{what}, but the par2 files did not read back intact ({c.ReadBackProblem}). Verify the set.", Attention: true);
         }, target: set.Par2Path, touches: [RootIndexer.DirName(set.Par2Path)]);
 
     public static Job Repair(this JobQueue queue, ParideFolder paride, Par2Engine engine, ParSet set, bool keepOriginals) =>

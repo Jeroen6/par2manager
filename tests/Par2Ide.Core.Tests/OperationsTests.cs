@@ -241,6 +241,56 @@ public sealed class OperationsTests
     }
 
     [TestMethod]
+    public async Task A_create_that_reads_back_intact_counts_as_checked_at_creation()
+    {
+        using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());
+        Directory.CreateDirectory(P("docs"));
+        var bytes = new byte[60_000];
+        new Random(5).NextBytes(bytes);
+        File.WriteAllBytes(P("docs/manual.pdf"), bytes);
+        File.SetLastWriteTimeUtc(P("docs/manual.pdf"), DateTime.UtcNow.AddDays(-1));
+        var before = paride.Index();
+
+        var plan = new CreatePlanner(paride.Config).Plan(before, "docs", PlanMode.PerFolder);
+        using var queue = new JobQueue(() => 1);
+        var create = queue.Create(paride, _engine!, plan.Sets.Single(), plan);
+        await queue.WhenIdleAsync();
+        Assert.AreEqual(JobState.Succeeded, create.State, create.Result);
+        Assert.IsFalse(create.Attention, create.Result);
+        StringAssert.Contains(create.Result, "read back intact");
+
+        var after = paride.Refresh(before, create.Touches);
+        var set = after.Coverage["docs/manual.pdf"].Single();
+        var record = paride.HealthContext().LatestVerifies[set.RecoverySetId];
+        Assert.AreEqual(VerifyKind.AtCreation, record.Kind);
+        Assert.AreEqual(VerifyOutcome.Ok, record.Outcome);
+        var docs = CoverageTree.Build(after, paride.HealthContext()).Folders["docs"];
+        Assert.AreEqual(Health.Intact, docs.Health);
+        // The log carries the kind, so a rebuilt catalog keeps it.
+        var logged = CatalogEvents.ToVerifyRecords(paride.Log.ReadAll().Events).Last();
+        Assert.AreEqual(VerifyKind.AtCreation, logged.Kind);
+    }
+
+    [TestMethod]
+    public void Read_back_finds_damage_in_recovery_data_that_indexing_skips()
+    {
+        var vol = Directory.GetFiles(P("photos"), "*.vol*.par2").OrderBy(f => f).First();
+        var all = Directory.GetFiles(P("photos"), "*.par2");
+        var id = Par2Ide.Core.Par2.Par2FileReader.Read(P("photos/photos.par2")).RecoverySetIds.Single();
+        int blocks = all.Sum(f => Par2Ide.Core.Par2.Par2FileReader.Read(f).RecoverySliceCount);
+        Assert.IsNull(CreateService.ReadBack(all, id, blocks));
+
+        // Bitrot in the middle of a recovery block: invisible to indexing, found by the full read.
+        var b = File.ReadAllBytes(vol);
+        b[b.Length / 2] ^= 0x5A;
+        File.WriteAllBytes(vol, b);
+        Assert.AreEqual(0, Par2Ide.Core.Par2.Par2FileReader.Read(vol).DamagedPackets);
+        Assert.AreEqual(1, Par2Ide.Core.Par2.Par2FileReader.Read(vol, checkRecoveryData: true).DamagedPackets);
+        StringAssert.Contains(CreateService.ReadBack(all, id, blocks), "damaged packet");
+        Assert.IsNotNull(CreateService.ReadBack(all, id, blocks + 1), "a missing recovery block is a problem too");
+    }
+
+    [TestMethod]
     public async Task Refresh_after_a_create_adds_the_new_set_and_keeps_the_others()
     {
         using var paride = ParideFolder.Open(_root, new InMemoryCatalogStoreFactory());

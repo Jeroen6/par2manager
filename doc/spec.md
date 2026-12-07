@@ -145,6 +145,20 @@ Creation only adds sets for files no set covers yet; existing sets, including Mu
 Every create opens the create dialog with the planned sets; nothing is written until confirmed. It applies to the
 chosen node (a folder: every uncovered file below it) or, with *Protect all unprotected*, the whole root.
 
+**Checked at creation.** par2 reads every data file to compute the parity, so when a create succeeds, data and
+parity matched at that moment. What a create does not prove is that its par2 files reached the disk intact (a bad
+sector, a network glitch). So after every successful create the new par2 files are read back in full and every
+packet's MD5 is checked, recovery data included (`Par2FileReader.Read(..., checkRecoveryData: true)`; indexing skips
+the recovery data). par2cmdline has no option for this: its verify always reads the data as well. The read-back reads
+only the parity, 0.25% of the data at the default redundancy.
+
+- All packets intact, one recovery set ID, a main packet and every recovery block present: the set is recorded as
+  checked, kind *at creation* (`VerifyKind.AtCreation`, in the catalog and in `events.jsonl`). Its files are
+  *intact*; the verify interval counts from the creation, so the first full verify comes when it is due.
+- Anything else: nothing is recorded, the set stays *never verified*, and the job asks for attention ("did not read
+  back intact … Verify the set").
+- The detail pane says "at creation" instead of "ok", and "Parity made … and read back intact; not verified since."
+
 ### Strategies
 
 Two strategies, each with exceptions as tickboxes (ticked by default; the limits are editable in the dialog and in
@@ -232,7 +246,8 @@ Each finished job updates the tree on its own:
 - **Create and repair:** the job records the folders it writes to (a create: the set's folder; a repair: the folders
   of the set's par2 and data files). Only those folders are listed again, not their subfolders, and only the par2
   files of sets with a par2 file there are read again; every other set is kept as it was
-  (`RootIndexer.Refresh`). A new set shows as *never verified*; a repaired file as *intact*, from the verify that
+  (`RootIndexer.Refresh`). A new set shows as *intact* when its par2 files read back intact (see *Checked at creation*),
+  otherwise as *never verified*; a repaired file as *intact*, from the verify that
   ends the repair.
 - The full re-index at the end catches what a refresh cannot see, such as a multi-folder set elsewhere that covers a
   repaired file. A refresh that finishes after a full index started is dropped.

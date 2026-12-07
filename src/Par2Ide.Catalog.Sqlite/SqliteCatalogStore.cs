@@ -17,7 +17,8 @@ public sealed class SqliteCatalogStoreFactory : ICatalogStoreFactory
 /// </summary>
 public sealed class SqliteCatalogStore : ICatalogStore
 {
-    public const int SchemaVersion = 1;
+    /// <summary>2: verify.kind (full verify or checked at creation).</summary>
+    public const int SchemaVersion = 2;
 
     private readonly SqliteConnection _db;
 
@@ -121,11 +122,20 @@ public sealed class SqliteCatalogStore : ICatalogStore
                     outcome            TEXT NOT NULL,
                     damaged_blocks     INTEGER NOT NULL,
                     recovery_available INTEGER NOT NULL,
-                    damaged_files      TEXT NOT NULL
+                    damaged_files      TEXT NOT NULL,
+                    kind               TEXT NOT NULL DEFAULT 'Full'
                 );
                 CREATE INDEX ix_verify_set ON verify(set_id, finished_utc);
                 """, tx);
             Exec(_db, $"INSERT INTO meta(key, value) VALUES ('schema_version', '{SchemaVersion}');", tx);
+            tx.Commit();
+        }
+        else if (version == "1")
+        {
+            // Version 1 had no kind: every record was a full verify.
+            using var tx = _db.BeginTransaction();
+            Exec(_db, "ALTER TABLE verify ADD COLUMN kind TEXT NOT NULL DEFAULT 'Full';", tx);
+            Exec(_db, $"UPDATE meta SET value = '{SchemaVersion}' WHERE key = 'schema_version';", tx);
             tx.Commit();
         }
         else if (version != SchemaVersion.ToString(CultureInfo.InvariantCulture))
@@ -223,8 +233,8 @@ public sealed class SqliteCatalogStore : ICatalogStore
     private void RecordVerifyLocked(VerifyRecord r)
     {
         using var cmd = Command(null, """
-            INSERT INTO verify(set_id, started_utc, finished_utc, outcome, damaged_blocks, recovery_available, damaged_files)
-            VALUES ($id, $start, $end, $outcome, $dmg, $avail, $files);
+            INSERT INTO verify(set_id, started_utc, finished_utc, outcome, damaged_blocks, recovery_available, damaged_files, kind)
+            VALUES ($id, $start, $end, $outcome, $dmg, $avail, $files, $kind);
             """);
         Set(cmd, "$id", r.SetId.ToString());
         Set(cmd, "$start", FormatUtc(r.StartedUtc));
@@ -233,6 +243,7 @@ public sealed class SqliteCatalogStore : ICatalogStore
         Set(cmd, "$dmg", r.DamagedBlocks);
         Set(cmd, "$avail", r.RecoveryBlocksAvailable);
         Set(cmd, "$files", string.Join('\n', r.DamagedFiles));
+        Set(cmd, "$kind", r.Kind.ToString());
         cmd.ExecuteNonQuery();
     }
 
@@ -299,7 +310,8 @@ public sealed class SqliteCatalogStore : ICatalogStore
                 Enum.Parse<VerifyOutcome>(r.GetString(r.GetOrdinal("outcome"))),
                 r.GetInt32(r.GetOrdinal("damaged_blocks")),
                 r.GetInt32(r.GetOrdinal("recovery_available")),
-                files.Length == 0 ? [] : files.Split('\n')));
+                files.Length == 0 ? [] : files.Split('\n'),
+                Enum.TryParse<VerifyKind>(r.GetString(r.GetOrdinal("kind")), out var kind) ? kind : VerifyKind.Full));
         }
         return list;
     }

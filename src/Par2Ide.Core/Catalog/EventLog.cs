@@ -36,6 +36,9 @@ public sealed record CatalogEvent
     public int? DamagedBlocks { get; init; }
     public int? RecoveryBlocksAvailable { get; init; }
     public string? Detail { get; init; }
+
+    /// <summary>Verified events: how the set was checked; absent = a full verify.</summary>
+    public VerifyKind? Kind { get; init; }
 }
 
 /// <summary>

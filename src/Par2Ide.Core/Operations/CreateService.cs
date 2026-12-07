@@ -5,9 +5,15 @@ using Par2Ide.Core.Planning;
 
 namespace Par2Ide.Core.Operations;
 
-public sealed record CreatedSet(PlannedSet Planned, Par2RunResult Engine, Par2Id? SetId, string? Problem = null)
+/// <param name="ReadBackProblem">Why the written par2 files did not read back intact; null when they did (then the
+/// set is recorded as checked at creation) or when the create failed.</param>
+public sealed record CreatedSet(PlannedSet Planned, Par2RunResult Engine, Par2Id? SetId, string? Problem = null,
+    string? ReadBackProblem = null)
 {
     public bool Success => Problem is null && Engine.ExitCode == Par2ExitCode.Success && SetId is not null;
+
+    /// <summary>Created, and every packet of its par2 files read back intact: recorded as checked.</summary>
+    public bool CheckedAtCreation => Success && ReadBackProblem is null;
 }
 
 /// <summary>
@@ -64,6 +70,7 @@ public sealed class CreateService(ParideFolder paride, Par2Engine engine)
                 try { File.Delete(f); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
 
+        var started = DateTime.UtcNow;
         Par2RunResult result;
         try
         {
@@ -105,8 +112,44 @@ public sealed class CreateService(ParideFolder paride, Par2Engine engine)
                 ? $"{set.Strategy}, {set.Files.Count} files, {set.DataBytes} bytes, block {set.BlockSize}, {set.RecoveryBlocks} recovery blocks"
                 : $"create failed: exit {(int)result.ExitCode} ({result.ExitCode})",
         });
-        return new CreatedSet(set, result, setId,
-            result.ExitCode == Par2ExitCode.Success ? null : $"engine exit {(int)result.ExitCode} ({result.ExitCode})");
+        if (result.ExitCode != Par2ExitCode.Success)
+            return new CreatedSet(set, result, setId, $"engine exit {(int)result.ExitCode} ({result.ExitCode})");
+
+        // Read the new par2 files back in full. The engine read every data file to make the parity, so data and parity
+        // matched when it was made; intact par2 files on disk make that a check (doc/spec.md, Creating parity).
+        var written = Ours().Where(f => !before.Contains(f)).ToList();
+        var problem = setId is null ? "the index file has no single recovery set ID"
+            : await Task.Run(() => ReadBack(written, setId.Value, set.RecoveryBlocks), ct);
+        if (problem is null)
+            paride.RecordVerify(new VerifyRecord(setId!.Value, started, DateTime.UtcNow, VerifyOutcome.Ok, 0, set.RecoveryBlocks, [],
+                VerifyKind.AtCreation), set.Par2Path);
+        return new CreatedSet(set, result, setId, null, problem);
+    }
+
+    /// <summary>Checks every packet (recovery data included) of a new set's par2 files; null when all is intact.</summary>
+    internal static string? ReadBack(IReadOnlyList<string> files, Par2Id setId, int recoveryBlocks)
+    {
+        if (files.Count == 0) return "no par2 files were written";
+        int slices = 0;
+        var exponents = new HashSet<uint>();
+        bool main = false;
+        foreach (var f in files)
+        {
+            Par2FileContents c;
+            try { c = Par2FileReader.Read(f, checkRecoveryData: true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return $"{Path.GetFileName(f)}: {e.Message}"; }
+            if (c.DamagedPackets > 0 || c.SkippedBytes > 0)
+                return $"{Path.GetFileName(f)}: {c.DamagedPackets} damaged packet(s), {c.SkippedBytes} unreadable bytes";
+            if (c.RecoverySetIds.Count != 1 || !c.RecoverySetIds.Contains(setId))
+                return $"{Path.GetFileName(f)}: belongs to another set";
+            main |= c.Main is not null;
+            slices += c.RecoverySliceCount;
+            exponents.UnionWith(c.RecoveryExponents);
+        }
+        if (!main) return "no main packet";
+        if (slices != recoveryBlocks || exponents.Count != recoveryBlocks)
+            return $"{exponents.Count} of {recoveryBlocks} recovery blocks found";
+        return null;
     }
 
     private string Abs(string rel) =>

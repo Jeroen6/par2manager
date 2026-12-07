@@ -12,7 +12,19 @@ public sealed record VerifyRecord(
     int DamagedBlocks,
     int RecoveryBlocksAvailable,
     /// <summary>Damaged or missing files, relative to the root.</summary>
-    IReadOnlyList<string> DamagedFiles);
+    IReadOnlyList<string> DamagedFiles,
+    VerifyKind Kind = VerifyKind.Full);
+
+/// <summary>How a set was checked.</summary>
+public enum VerifyKind
+{
+    /// <summary>par2 verify: the data files against the par2 files.</summary>
+    Full,
+
+    /// <summary>A create succeeded and its par2 files read back intact: the data matched the parity when it was
+    /// made, but the data was not read again.</summary>
+    AtCreation,
+}
 
 /// <summary>
 /// The catalog in <c>.paride/catalog.db</c>. Everything except verify history can be rebuilt
@@ -49,6 +61,7 @@ public static class CatalogEvents
         DamagedBlocks = r.DamagedBlocks,
         RecoveryBlocksAvailable = r.RecoveryBlocksAvailable,
         Detail = r.DamagedFiles.Count == 0 ? null : string.Join('\n', r.DamagedFiles),
+        Kind = r.Kind == VerifyKind.Full ? null : r.Kind, // absent = full, as in logs written before kinds existed
     };
 
     /// <summary>Verify records reconstructed from the log, oldest first.</summary>
@@ -63,7 +76,8 @@ public static class CatalogEvents
             yield return new VerifyRecord(
                 Par2Id.FromBytes(bytes), e.Utc, e.Utc, e.Outcome.Value,
                 e.DamagedBlocks ?? 0, e.RecoveryBlocksAvailable ?? 0,
-                e.Detail?.Split('\n', StringSplitOptions.RemoveEmptyEntries) ?? []);
+                e.Detail?.Split('\n', StringSplitOptions.RemoveEmptyEntries) ?? [],
+                e.Kind ?? VerifyKind.Full);
         }
     }
 }
