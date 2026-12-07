@@ -9,7 +9,7 @@ namespace Par2Ide.App.Controls;
 
 /// <summary>
 /// Shows what a strategy does: the real planner runs on a small example tree with the root's settings, drawn as a
-/// skeleton file list (placeholder bars, no names). The par2 files it would write appear where they would be
+/// skeleton file list (placeholder bars, no names; only the exception cases carry a size label). The par2 files it would write appear where they would be
 /// written — after the file for a per-file set, at the end of the folder for a folder set — in the colour of the
 /// files they cover.
 /// </summary>
@@ -67,7 +67,8 @@ public sealed class StrategyDiagram : Control
 
     /// <param name="Width">Length of the placeholder bar (stands in for the name).</param>
     /// <param name="Covers">Par2 rows: files the set covers, drawn as dots.</param>
-    private sealed record Line(int Depth, Kind Kind, double Width, IBrush? Brush, int Covers = 0);
+    /// <param name="Tag">A size label on the example's exception cases ("≥ 16 GB"), from the dialog's limits.</param>
+    private sealed record Line(int Depth, Kind Kind, double Width, IBrush? Brush, int Covers = 0, string? Tag = null);
 
     /// <summary>A stable, name-like bar length for each example name.</summary>
     private static double BarWidth(string name) => 34 + (name.Length * 37 % 41) + name.Length * 3;
@@ -107,10 +108,12 @@ public sealed class StrategyDiagram : Control
                 case Kind.Folder:
                     context.DrawGeometry(FolderInk, null, FolderGlyph(x, mid));
                     context.DrawRectangle(FolderBar, null, new Rect(x + 17, mid - 4.5, line.Width, 9), 4.5, 4.5);
+                    DrawTag(context, line.Tag, x + 17 + line.Width + 8, mid);
                     break;
                 case Kind.File:
                     context.DrawEllipse(line.Brush, null, new Point(x + 4, mid), 4, 4);
                     context.DrawRectangle(FileBar, null, new Rect(x + 13, mid - 3.5, line.Width, 7), 3.5, 3.5);
+                    DrawTag(context, line.Tag, x + 13 + line.Width + 8, mid);
                     break;
                 case Kind.Par2:
                     var c = ((ISolidColorBrush)line.Brush!).Color;
@@ -124,6 +127,20 @@ public sealed class StrategyDiagram : Control
             }
         }
     }
+
+    private static readonly IBrush TagInk = new SolidColorBrush(Color.Parse("#5F6773"));
+
+    /// <summary>The size label: the only text in the diagram, so the exceptions can be told apart.</summary>
+    private static void DrawTag(DrawingContext context, string? tag, double x, double mid)
+    {
+        if (tag is null) return;
+        var ft = new FormattedText(tag, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold), 11, TagInk);
+        context.DrawText(ft, new Point(x, mid - ft.Height / 2));
+    }
+
+    private static string Size(long b) =>
+        b >= GB ? $"{b / (double)GB:0.#} GB" : $"{b / (double)MB:0} MB";
 
     private static readonly IBrush FolderBar = new SolidColorBrush(Color.Parse("#B9C0C9"));
     private static readonly IBrush FolderInk = new SolidColorBrush(Color.Parse("#9AA3AE"));
@@ -163,6 +180,13 @@ public sealed class StrategyDiagram : Control
         for (int i = 0; i < plan.Sets.Count; i++) brushOf[plan.Sets[i]] = Palette[i % Palette.Length];
         var setOf = plan.Sets.SelectMany(s => s.Files.Select(f => (f.RelPath, Set: s))).ToDictionary(x => x.RelPath, x => x.Set);
 
+        // Labels from the dialog's limits on the cases that trigger an exception.
+        var tags = new Dictionary<string, string>
+        {
+            ["folder1"] = $"< {Size(config.SmallFolderBytes)}",
+            ["folder2/file2.a"] = $"≥ {Size(config.LargeFileBytes)}",
+            ["folder2/folder2.2"] = $"≥ {Size(config.LargeFolderBytes)}",
+        };
         _lines.Add(new Line(0, Kind.Folder, BarWidth("root"), null));
         Folder("", 1);
 
@@ -176,13 +200,13 @@ public sealed class StrategyDiagram : Control
             {
                 var rel = Prefix(file);
                 var set = setOf[rel];
-                _lines.Add(new Line(depth, Kind.File, BarWidth(file), brushOf[set]));
+                _lines.Add(new Line(depth, Kind.File, BarWidth(file), brushOf[set], Tag: tags.GetValueOrDefault(rel)));
                 if (set.Strategy == PlannedStrategy.PerFile)
                     _lines.Add(new Line(depth, Kind.Par2, BarWidth(file) + 14, brushOf[set], 1));
             }
             foreach (var sub in entries.Where(e => e.Contains('/')).Select(e => e[..e.IndexOf('/')]).Distinct())
             {
-                _lines.Add(new Line(depth, Kind.Folder, BarWidth(sub), null));
+                _lines.Add(new Line(depth, Kind.Folder, BarWidth(sub), null, Tag: tags.GetValueOrDefault(Prefix(sub))));
                 Folder(Prefix(sub), depth + 1);
             }
             // Folder sets written here: at the end of the folder.

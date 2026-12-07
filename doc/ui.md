@@ -78,6 +78,8 @@ Opened from *Protect all unprotected*, from the detail pane, or from the context
   light bar with a dot in their set's colour, and each par2 file as a tinted row (shield, bar in the set's colour,
   one dot per file it covers) where it would be written. The example (a small folder, a folder with a large file,
   an ordinary folder, a large folder) is planned with the chosen strategy and tickboxes, so each exception shows.
+  The three exception cases carry a size label from the dialog's limits (*< 500 MB*, *≥ 16 GB*, *≥ 200 GB*); the
+  diagram has no other text.
 - One row per planned set: par2 file, kind (*File* or *Folder*), files, data, block size, parity.
 - Footer: block and recovery-file settings; totals (sets, files, data, parity at N%); *Cancel*, *Create N sets*.
 - Free space is checked when *Create* is pressed ("not enough free space: N short").
