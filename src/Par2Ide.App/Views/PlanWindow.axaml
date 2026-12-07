@@ -11,6 +11,7 @@
     <Style Selector="ListBox.tree ListBoxItem">
       <Setter Property="Padding" Value="0" />
       <Setter Property="MinHeight" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
     <Style Selector="ListBox.tree ListBoxItem:selected /template/ ContentPresenter, ListBox.tree ListBoxItem:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="#F3F5F7" />
@@ -44,11 +45,11 @@
         </RadioButton>
         <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6" IsEnabled="{Binding IsPerFolder}">
           <CheckBox IsChecked="{Binding ExceptLargeFiles}" Content="except for files of" VerticalAlignment="Center" />
-          <NumericUpDown Value="{Binding LargeFileGB}" Minimum="0.1" Maximum="100000" Increment="4" FormatString="0.#" Width="100"
+          <NumericUpDown Value="{Binding LargeFileGB}" Minimum="0.1" Maximum="100000" Increment="4" FormatString="0.#" Width="130"
                          IsEnabled="{Binding ExceptLargeFiles}" />
           <TextBlock Text="GB or more" VerticalAlignment="Center" Margin="0,0,16,0" />
           <CheckBox IsChecked="{Binding ExceptLargeFolders}" Content="except for folders of" VerticalAlignment="Center" />
-          <NumericUpDown Value="{Binding LargeFolderGB}" Minimum="0.1" Maximum="100000" Increment="50" FormatString="0.#" Width="100"
+          <NumericUpDown Value="{Binding LargeFolderGB}" Minimum="0.1" Maximum="100000" Increment="50" FormatString="0.#" Width="130"
                          IsEnabled="{Binding ExceptLargeFolders}" />
           <TextBlock Text="GB or more" VerticalAlignment="Center" />
         </StackPanel>
@@ -57,7 +58,7 @@
         </RadioButton>
         <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="0,6,0,0" IsEnabled="{Binding IsPerFile}">
           <CheckBox IsChecked="{Binding SmallFoldersTogether}" Content="use per folder if the folder is less than" VerticalAlignment="Center" />
-          <NumericUpDown Value="{Binding SmallFolderMB}" Minimum="1" Maximum="1048576" Increment="100" FormatString="0" Width="100"
+          <NumericUpDown Value="{Binding SmallFolderMB}" Minimum="1" Maximum="1048576" Increment="100" FormatString="0" Width="130"
                          IsEnabled="{Binding SmallFoldersTogether}" />
           <TextBlock Text="MB" VerticalAlignment="Center" />
         </StackPanel>
@@ -87,17 +88,17 @@
 
     <!-- Tree: files with a } per set and the par2 file it writes -->
     <DockPanel IsVisible="{Binding ShowTree}">
-      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,90,44,*,90" Margin="8,0,8,4">
+      <Grid DockPanel.Dock="Top" ColumnDefinitions="*,90,44,380" Margin="8,0,26,4">
         <TextBlock Grid.Column="0" Text="Files" Classes="label" />
         <TextBlock Grid.Column="1" Text="Size" Classes="label" HorizontalAlignment="Right" />
         <TextBlock Grid.Column="3" Text="Par2 set" Classes="label" Margin="8,0,0,0" />
-        <TextBlock Grid.Column="4" Text="Parity" Classes="label" HorizontalAlignment="Right" />
+        <TextBlock Grid.Column="3" Text="Parity" Classes="label" HorizontalAlignment="Right" Margin="0,0,8,0" />
       </Grid>
       <ListBox Classes="tree" ItemsSource="{Binding TreeRows}" Background="Transparent" BorderThickness="0">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:PlanTreeRow">
-            <Grid ColumnDefinitions="*,90,44,*,90" Height="26" Margin="8,0">
-              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" Margin="{Binding Indent, Converter={x:Static v:PlanWindow.IndentToMargin}}"
+            <Grid ColumnDefinitions="*,90,44,380" Height="26" Margin="8,0">
+              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" ClipToBounds="True" Margin="{Binding Indent, Converter={x:Static v:PlanWindow.IndentToMargin}}"
                           VerticalAlignment="Center">
                 <Button Content="{Binding Glyph}" Command="{Binding ToggleCommand}" IsVisible="{Binding CanExpand}"
                         Width="18" Height="18" Padding="0" MinWidth="0" Background="Transparent" BorderThickness="0"
@@ -114,7 +115,7 @@
               </StackPanel>
               <TextBlock Grid.Column="1" Text="{Binding Size}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12.5" Foreground="#4A525E" />
               <c:BracketCell Grid.Column="2" Part="{Binding Bracket}" Brush="{Binding SetBrush}" IsLabel="{Binding IsLabel}" Margin="8,0,0,0" />
-              <Border Grid.Column="3" Grid.ColumnSpan="2" IsVisible="{Binding IsLabel}" Background="{Binding SetTint}" CornerRadius="4" Margin="0,2">
+              <Border Grid.Column="3" IsVisible="{Binding IsLabel}" Background="{Binding SetTint}" CornerRadius="4" Margin="0,2">
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="8,0">
                   <Path Data="M0,-7 L6,-4.8 L6,0.4 C6,4.3 3,6.4 0,7.7 C-3,6.4 -6,4.3 -6,0.4 L-6,-4.8 Z M0,-3.4 V3.4 M-3.4,0 H3.4"
                         Fill="{Binding SetBrush}" Stretch="Uniform" Width="12" Height="14" VerticalAlignment="Center" />

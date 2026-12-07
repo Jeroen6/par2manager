@@ -138,7 +138,7 @@ public static class PlanTreeBuilder
                 // Collapsed: one row for the folder's own files; a bracket when they make one set.
                 var sets = subFiles!.Select(f => setOf[f.RelPath]).DistinctBy(s => s.Index).ToList();
                 long bytes = subFiles!.Sum(f => f.Size);
-                var note = sets.Count == 1 ? $"· {fileCount:N0} files" : $"· {fileCount:N0} files in {sets.Count:N0} sets";
+                var note = fileCount == 1 ? "· 1 file" : sets.Count == 1 ? $"· {fileCount:N0} files" : $"· {fileCount:N0} files in {sets.Count:N0} sets";
                 rows.Add(sets.Count == 1
                     ? Row(depth, true, name, NodeViewModel.Bytes(bytes), FolderTag(sub), sets[0].Set, sets[0].Index, 1, 0, note,
                         canExpand: true, onToggle: () => toggle(sub))
@@ -168,7 +168,7 @@ public static class PlanTreeBuilder
             Depth = depth, IsFolder = isFolder, Name = name, Size = size, Tag = tag, Note = note,
             Dot = isFolder ? null : brush, Bracket = part, SetBrush = brush, IsLabel = label,
             SetName = label ? RootIndexer.FileName(set.Par2Path) : "",
-            SetFiles = !label ? "" : set.Strategy == PlannedStrategy.PerFile ? "a set per file" : $"{set.Files.Count:N0} files",
+            SetFiles = !label ? "" : set.Strategy == PlannedStrategy.PerFile ? "a set per file" : set.Files.Count == 1 ? "1 file" : $"{set.Files.Count:N0} files",
             SetParity = label ? NodeViewModel.Bytes(set.ParityBytes) : "",
             SetTint = label ? new SolidColorBrush(((ISolidColorBrush)brush).Color, 0.09) : null,
             CanExpand = canExpand, IsExpanded = false, OnToggle = onToggle,
