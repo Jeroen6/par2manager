@@ -18,6 +18,9 @@ verify or repair on demand.
 | Verify and repair a node on demand | Job history across sessions |
 | Concurrency by physical disk / server | Incremental re-index (cache parsed par2 files) |
 | Settings per root, folder rules, strategy diagrams | Dark mode (follow the system theme; health colours and diagram tuned for a dark background) |
+| Job queue with progress and cancel | Estimated time per job, for the queue and for a plan (see *Planned: estimated time*) |
+| | App icon (window, taskbar, installer) |
+| | Root name in the header: selectable text; double-click opens the root in the file manager |
 
 ## The `.paride` folder
 
@@ -269,6 +272,27 @@ in parallel.**
 - Media type sets the read order (path order on hard disks) and the memory sizing.
 - Storage is the bottleneck on hard disks, USB and network; the engine still uses all CPU cores inside a job.
 - Indexing is light and runs regardless of queues.
+
+### Planned: estimated time
+
+Show how long work will take: on each running job, for the whole queue, and in the create preview before anything
+starts. Always rounded and marked as an estimate ("about 25 min left", "about 3 h").
+
+- **Running job:** from its own progress. The overall percentage (one rising line, see Jobs) and the time since
+  the job started give the rate; remaining = elapsed × (100 − p) / p, shown once p ≥ 2% and 10 s have passed,
+  smoothed so it does not jump with every progress line.
+- **Queued jobs and the queue total:** from measured throughput, in bytes of data per second, per root and job kind
+  (verify, create, repair differ: create also depends on the CPU). Each finished job adds a measurement (set data
+  size / duration); the estimate uses the median of the recent ones, kept in the catalog so it survives restarts and
+  travels with the disk. Until there are measurements: defaults by medium (SSD, hard disk, network).
+- **Parallelism:** verifies running side by side share the disk, so the queue total divides their work by the
+  parallel slots only as far as the measured throughput of parallel runs supports it; create and repair add up
+  in sequence.
+- **Where it shows:** job row ("Checking 42% · about 12 min left"), the status-bar summary ("Jobs: 2 running ·
+  14 queued · about 3 h 20 min"), the create preview totals ("10 sets · 1.45 TB · about 4 h 10 min"), and the
+  confirmation before *Verify all*.
+- **Out of scope for the estimate:** other load on the disk or network; the estimate corrects itself from the
+  running job's own progress.
 
 ## Memory and I/O
 
