@@ -71,13 +71,13 @@
           <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <CheckBox IsChecked="{Binding ExceptLargeFiles}" Content="except for files of" VerticalAlignment="Center" />
-              <NumericUpDown Value="{Binding LargeFileGB}" Minimum="0.1" Maximum="100000" Increment="4" FormatString="0.#" Width="110"
+              <NumericUpDown Value="{Binding LargeFileGB}" Minimum="0.1" Maximum="100000" Increment="4" FormatString="0.#" Width="130"
                              IsEnabled="{Binding ExceptLargeFiles}" />
               <TextBlock Text="GB or more" VerticalAlignment="Center" Classes="hint" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6">
               <CheckBox IsChecked="{Binding ExceptLargeFolders}" Content="except for folders of" VerticalAlignment="Center" />
-              <NumericUpDown Value="{Binding LargeFolderGB}" Minimum="0.1" Maximum="100000" Increment="50" FormatString="0.#" Width="110"
+              <NumericUpDown Value="{Binding LargeFolderGB}" Minimum="0.1" Maximum="100000" Increment="50" FormatString="0.#" Width="130"
                              IsEnabled="{Binding ExceptLargeFolders}" />
               <TextBlock Text="GB or more" VerticalAlignment="Center" Classes="hint" />
             </StackPanel>
@@ -85,7 +85,7 @@
           <TextBlock Grid.Row="2" Text="Per file" />
           <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="6">
             <CheckBox IsChecked="{Binding SmallFoldersTogether}" Content="use per folder if the folder is less than" VerticalAlignment="Center" />
-            <NumericUpDown Value="{Binding SmallFolderMB}" Minimum="1" Maximum="1048576" Increment="100" FormatString="0" Width="110"
+            <NumericUpDown Value="{Binding SmallFolderMB}" Minimum="1" Maximum="1048576" Increment="100" FormatString="0" Width="130"
                            IsEnabled="{Binding SmallFoldersTogether}" />
             <TextBlock Text="MB" VerticalAlignment="Center" Classes="hint" />
           </StackPanel>
