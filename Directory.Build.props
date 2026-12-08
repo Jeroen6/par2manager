@@ -10,6 +10,10 @@
     <UseGitVersion Condition="'$(UseGitVersion)' == '' and '$(MSBuildRuntimeType)' == 'Core' and Exists('$(MSBuildThisFileDirectory).git')
                               and $([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)').Replace('\', '/').StartsWith('src/'))">true</UseGitVersion>
   </PropertyGroup>
+  <!-- GitVersion's informational version already ends in the commit; the SDK would add it a second time. -->
+  <PropertyGroup Condition="'$(UseGitVersion)' == 'true'">
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
   <ItemGroup Condition="'$(UseGitVersion)' == 'true'">
     <PackageReference Include="GitVersion.MsBuild" Version="7.0.1" PrivateAssets="all" />
   </ItemGroup>
