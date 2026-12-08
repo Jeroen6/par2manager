@@ -52,13 +52,14 @@
                 <ItemsControl ItemsSource="{Binding Files}" Margin="0,6,0,0">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:RepairFileViewModel">
-                      <Grid ColumnDefinitions="*,170" Margin="0,4">
+                      <Grid ColumnDefinitions="*,180" Margin="0,4">
                         <StackPanel Grid.Column="0" Spacing="1">
                           <TextBlock Text="{Binding Name}" Classes="mono" FontSize="12.5" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                           <TextBlock Text="{Binding Cause}" FontSize="12" Foreground="{Binding CauseBrush}" TextWrapping="Wrap" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" Spacing="3" Margin="12,0,0,0" VerticalAlignment="Center">
-                          <ProgressBar Minimum="0" Maximum="100" Value="{Binding IntactPercent}" Height="8" MinHeight="8"
+                          <!-- MinWidth 0: Fluent's default of 200 overflows the column and cuts off the text below. -->
+                          <ProgressBar Minimum="0" Maximum="100" Value="{Binding IntactPercent}" Height="8" MinHeight="8" MinWidth="0"
                                        Foreground="{DynamicResource BarOk}" Background="{DynamicResource BarBad}" IsVisible="{Binding HasBlocks}"
                                        ToolTip.Tip="Green: intact blocks, red: damaged or missing. par2 counts blocks per file but does not say where they are." />
                           <TextBlock Text="{Binding BlocksText}" Classes="label" HorizontalAlignment="Right" />
