@@ -23,7 +23,7 @@ verify or repair on demand.
 | Tree updates after every finished create or repair | |
 | Reopens the last root at start | Ask at start whether to continue with the last root |
 | | Several instances: keep two instances (or two computers) from working in the same root at once; approach open |
-| | System-wide par2 limit, like MultiPar: jobs of all instances on one computer share the concurrency limits, so a second instance waits instead of running par2 alongside the first (a named semaphore on Windows, lock files on Linux) |
+| | System-wide memory budget for create and repair, like MultiPar: all queues and all instances on one computer share one budget, so a second create waits instead of taking another quarter of memory (see *Memory and I/O*). Verify is limited by the disk and stays per queue |
 | Job queue with progress and cancel | Estimated time per job, for the queue and for a plan (see *Planned: estimated time*) |
 
 ## The `.par2manager` folder
@@ -292,6 +292,11 @@ starts. Always rounded and marked as an estimate ("about 25 min left", "about 3 
   scattered over the whole set, which is very slow on a hard disk.
 - **Per-file sets:** about 2,000 source blocks (the turbo default) instead of up to 32,768. Fewer recovery blocks means larger reads at
   the same memory, and hundreds of recovery blocks are still plenty for bitrot.
+- **Budget per job, not per computer (planned fix).** Each create or repair gets up to the budget, and different
+  queues and instances run in parallel, so two creates on two disks, or in two instances, can take half of available
+  memory together. Planned: one machine-wide budget that every create and repair reserves its `-m` from before it
+  starts, and waits for otherwise; a named semaphore on Windows, lock files on Linux, released by the system when a
+  process dies.
 - **Low priority.** Every engine process runs at idle CPU priority ("Low" in Task Manager, nice 19 on Linux). It
   uses all cores but gives way to anything the user does. Disk I/O priority is not lowered yet.
 - par2cmdline-turbo buffers differently from par2cmdline; throughput on a USB hard disk is to be measured for several
