@@ -54,8 +54,9 @@ if grep -q '^TESTS' Makefile.am 2>/dev/null; then
 fi
 
 echo "Configuring"
-./automake.sh >/dev/null
-./configure --quiet
+# Through sh: a source archive unpacked without execute bits (a GitHub zip, say) cannot run them directly.
+sh ./automake.sh >/dev/null
+sh ./configure --quiet
 echo "Building with $(nproc) jobs"
 make -s -j"$(nproc)" par2
 

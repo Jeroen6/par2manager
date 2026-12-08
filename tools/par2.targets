@@ -11,10 +11,13 @@
   </PropertyGroup>
 
   <Target Name="BuildPar2Engine" BeforeTargets="Build" Condition="'$(SkipPar2Build)' != 'true' and '$(PAR2_EXE)' == ''">
-    <Exec Command="$(Par2BuildCommand)" ContinueOnError="true" StandardOutputImportance="low">
+    <Exec Command="$(Par2BuildCommand)" ContinueOnError="true" StandardOutputImportance="low" StandardErrorImportance="low"
+          ConsoleToMSBuild="true" IgnoreStandardErrorWarningFormat="true">
       <Output TaskParameter="ExitCode" PropertyName="Par2BuildExitCode" />
+      <Output TaskParameter="ConsoleOutput" ItemName="Par2BuildOutput" />
     </Exec>
+    <!-- The script's own output says why (a missing tool, say); it is in the warning, not only in a detailed log. -->
     <Warning Condition="'$(Par2BuildExitCode)' != '0'"
-             Text="par2cmdline-turbo could not be built from external/ (see tools/build-par2.*). Integration tests will be inconclusive unless PAR2_EXE is set." />
+             Text="par2cmdline-turbo could not be built from external/ (see tools/build-par2.*). Integration tests will be inconclusive unless PAR2_EXE is set. Script output: @(Par2BuildOutput, ' | ')" />
   </Target>
 </Project>

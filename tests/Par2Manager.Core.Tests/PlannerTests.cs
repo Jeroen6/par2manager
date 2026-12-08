@@ -142,8 +142,7 @@ public sealed class CreatePlannerTests
         var index = Index(("t/a.txt", 100), ("t/b.txt", 3 * KB), ("t/c.bin", 40 * KB));
         foreach (var mode in new[] { PlanMode.PerFolder, PlanMode.PerFile })
             foreach (var set in Planner().Plan(index, "", new PlanOptions { Mode = mode, SmallFoldersTogether = false }).Sets)
-                Assert.IsTrue(set.BlockSize >= CreatePlanner.MinBlockSize, $"{mode} {set.Par2Path}: {set.BlockSize} bytes");
-        Assert.AreEqual(4096, CreatePlanner.MinBlockSize);
+                Assert.IsTrue(set.BlockSize >= 4096, $"{mode} {set.Par2Path}: {set.BlockSize} bytes");
     }
 
     [TestMethod]

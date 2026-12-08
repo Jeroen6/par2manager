@@ -202,7 +202,11 @@ public sealed class Par2EnginePriorityTests
     [TestMethod]
     public async Task Engine_processes_run_at_low_priority()
     {
-        if (OperatingSystem.IsWindows()) Assert.Inconclusive("Checked through nice on Linux; Windows uses the same API.");
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Checked through nice on Linux; Windows uses the same API.");
+            return; // for the platform analyser: SetUnixFileMode below runs on Linux only
+        }
         // A stand-in engine that reports its own nice value once the priority has been applied.
         var dir = Directory.CreateTempSubdirectory("catalog-nice-").FullName;
         try
