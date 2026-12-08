@@ -51,8 +51,7 @@ if (engine is null)
 
 if (Directory.Exists(root) && Directory.EnumerateFileSystemEntries(root).Any())
 {
-    // .par2ide-demo: the marker before the program was renamed from Par2 IDE.
-    if (!File.Exists(Path.Combine(root, Marker)) && !File.Exists(Path.Combine(root, ".par2ide-demo")))
+    if (!File.Exists(Path.Combine(root, Marker)))
     {
         Console.Error.WriteLine($"{root} exists and is not a demo root made by this script; choose another folder.");
         return 2;

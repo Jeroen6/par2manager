@@ -18,15 +18,11 @@ public enum CatalogOpenState
 
 /// <summary>
 /// The <c>.par2manager</c> folder of a root: root.json, catalog.db (+ .bak) and events.jsonl.
-/// Falls back to the user's app-data folder when the root cannot be written. A <c>.paride</c> folder (the name
-/// before the program was renamed from Par2 IDE) is renamed when the root is opened.
+/// Falls back to the user's app-data folder when the root cannot be written.
 /// </summary>
 public sealed class CatalogFolder : IDisposable
 {
     public const string FolderName = ".par2manager";
-
-    /// <summary>The folder's name when the program was called Par2 IDE.</summary>
-    public const string LegacyFolderName = ".paride";
 
     public string RootPath { get; }
     public string Directory { get; }
@@ -61,7 +57,7 @@ public sealed class CatalogFolder : IDisposable
     public static CatalogFolder Open(string rootPath, ICatalogStoreFactory factory, string? fallbackBase = null)
     {
         rootPath = Path.GetFullPath(rootPath);
-        string dir = Migrate(rootPath);
+        string dir = Path.Combine(rootPath, FolderName);
         bool fallback = false;
         if (!TryPrepare(dir))
         {
@@ -86,24 +82,6 @@ public sealed class CatalogFolder : IDisposable
         var db = Path.Combine(dir, "catalog.db");
         var (store, state) = OpenStore(db, config.Media, factory, logRead.Events);
         return new CatalogFolder(rootPath, dir, fallback, config, store, log, state, logRead.CorruptLines);
-    }
-
-    /// <summary>The root's catalog folder: <c>.par2manager</c>, after renaming a <c>.paride</c> folder when only that
-    /// exists. When it cannot be renamed (read-only disk, in use), the old folder is used as it is.</summary>
-    internal static string Migrate(string rootPath)
-    {
-        string dir = Path.Combine(rootPath, FolderName);
-        string legacy = Path.Combine(rootPath, LegacyFolderName);
-        if (System.IO.Directory.Exists(dir) || !System.IO.Directory.Exists(legacy)) return dir;
-        try
-        {
-            System.IO.Directory.Move(legacy, dir);
-            return dir;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return legacy;
-        }
     }
 
     private static (ICatalogStore, CatalogOpenState) OpenStore(

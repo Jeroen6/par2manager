@@ -77,36 +77,6 @@ public sealed class CatalogTests
     }
 
     [TestMethod]
-    public void A_paride_folder_from_before_the_rename_is_renamed_and_kept()
-    {
-        Guid id;
-        using (var p = CatalogFolder.Open(_dir, new FakeFactory())) id = p.Config.RootId;
-        Directory.Move(Path.Combine(_dir, ".par2manager"), Path.Combine(_dir, ".paride")); // as Par2 IDE left it
-
-        using (var p = CatalogFolder.Open(_dir, new FakeFactory()))
-        {
-            Assert.AreEqual(id, p.Config.RootId, "same root, same catalog");
-            Assert.AreEqual(CatalogOpenState.Opened, p.OpenState);
-            Assert.AreEqual(Path.Combine(_dir, ".par2manager"), p.Directory);
-        }
-        Assert.IsFalse(Directory.Exists(Path.Combine(_dir, ".paride")));
-    }
-
-    [TestMethod]
-    public void The_app_data_folder_moves_from_its_old_name()
-    {
-        var baseDir = Path.Combine(_dir, "appdata");
-        Directory.CreateDirectory(Path.Combine(baseDir, "Par2Ide"));
-        File.WriteAllText(Path.Combine(baseDir, "Par2Ide", "settings.json"), "{}");
-
-        var path = AppDataFolder.Resolve(baseDir);
-        Assert.AreEqual(Path.Combine(baseDir, "Par2Manager"), path);
-        Assert.IsTrue(File.Exists(Path.Combine(path, "settings.json")));
-        Assert.IsFalse(Directory.Exists(Path.Combine(baseDir, "Par2Ide")));
-        Assert.AreEqual(path, AppDataFolder.Resolve(baseDir), "nothing to move the second time");
-    }
-
-    [TestMethod]
     public void Config_without_root_id_gets_one_saved()
     {
         Directory.CreateDirectory(Path.Combine(_dir, ".par2manager"));

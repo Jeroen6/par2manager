@@ -8,8 +8,7 @@ namespace Par2Manager.Core.Indexing;
 public sealed class IndexOptions
 {
     /// <summary>Folder names never walked (the catalog folder).</summary>
-    /// <summary>The catalog folder, under its current and its old name (kept when it could not be renamed).</summary>
-    public IReadOnlyCollection<string> SkipDirectories { get; init; } = [".par2manager", ".paride"];
+    public IReadOnlyCollection<string> SkipDirectories { get; init; } = [".par2manager"];
 
     /// <summary>File names that never need parity.</summary>
     public IReadOnlyCollection<string> ExcludedFileNames { get; init; } = ["Thumbs.db", "desktop.ini", ".DS_Store"];
