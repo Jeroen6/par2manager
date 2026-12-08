@@ -76,8 +76,8 @@ The engine for that platform must be in `tools/par2/<platform>/` first (the buil
 A Windows build is about 51 MB, 22 MB zipped.
 
 The version comes from git tags through [GitVersion](https://gitversion.net) (`GitVersion.yml`): tag a release
-`v0.1.0` on `main`; until the first tag, builds are 0.1.0. It is computed when building with the `dotnet` CLI in a git
-checkout; Visual Studio builds and builds without `.git` are `0.0.0-dev`.
+`v0.1.0` on `main`; until the first tag, builds are 0.1.0. It is computed in every build of a git checkout (the `dotnet`
+CLI and Visual Studio 2026); a build from a source archive without `.git` is `0.0.0-dev`.
 
 ## Demo root
 

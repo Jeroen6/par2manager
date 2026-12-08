@@ -1,13 +1,13 @@
 <Project>
   <!--
-    Version from git (GitVersion.yml) for the shipped projects in src/. GitVersion.MsBuild runs only on the dotnet CLI's
-    MSBuild and needs a git checkout: Visual Studio's MSBuild (.NET Framework) and a source archive without .git get
-    the fallback version instead of a failing build. Releases are built with the dotnet CLI, so they get the real one.
-    -p:UseGitVersion=false turns it off.
+    Version from git (GitVersion.yml) for the shipped projects in src/, in every build of a git checkout: the dotnet
+    CLI and Visual Studio 2026 (whose MSBuild runs GitVersion's task; Visual Studio 2022 cannot build .NET 10 anyway).
+    A source archive without .git has no history to compute from and gets the fallback version instead of a failing
+    build. -p:UseGitVersion=false turns it off.
   -->
   <PropertyGroup>
     <Version>0.0.0-dev</Version>
-    <UseGitVersion Condition="'$(UseGitVersion)' == '' and '$(MSBuildRuntimeType)' == 'Core' and Exists('$(MSBuildThisFileDirectory).git')
+    <UseGitVersion Condition="'$(UseGitVersion)' == '' and Exists('$(MSBuildThisFileDirectory).git')
                               and $([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)').Replace('\', '/').StartsWith('src/'))">true</UseGitVersion>
   </PropertyGroup>
   <!-- GitVersion's informational version already ends in the commit; the SDK would add it a second time. -->
