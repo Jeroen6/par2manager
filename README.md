@@ -151,6 +151,15 @@ Folders show the worst state below them (damaged > missing parity > dirty > inta
 - [ ] Repair screen with block map; scheduled verification; several roots
 - [ ] Deployment: Binaries, Windows installer, Linux AppImage, macOS DMG
 
+## Known issues
+
+- **Linux: shares opened through the file manager (GVFS).** A share mounted by GNOME's file manager
+  (`/run/user/1000/gvfs/smb-share:…`) cannot hold the catalog database: GVFS lacks the file locking SQLite needs, and
+  opening the root fails with *SQLite Error 14: 'unable to open database file'*. Workaround: mount the share with CIFS,
+  e.g. `sudo mount -t cifs //server/share /mnt/share -o username=…,uid=$(id -u)` or an `/etc/fstab` entry; it is
+  also much faster for large files. Planned fix: keep `catalog.db` on the local computer when the root cannot hold it,
+  with `root.json` and `events.jsonl` staying on the share (the database is rebuilt from the event log).
+
 ## Licences
 
 Par2 Manager is released under the [MIT License](LICENSE).
