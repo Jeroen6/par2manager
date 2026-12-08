@@ -1,0 +1,35 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Steps to reproduce, what you expected and what you got. Error messages or screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown in the About window.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11, Debian 12, ...
+    validations:
+      required: true
+  - type: dropdown
+    id: storage
+    attributes:
+      label: Where is the root?
+      options:
+        - Local disk
+        - Network share (SMB / NFS mount)
+        - GVFS mount (Linux file manager)
+        - Other
