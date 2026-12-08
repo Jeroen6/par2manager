@@ -3,14 +3,15 @@ using System.Text.Json.Serialization;
 
 namespace Par2Manager.App;
 
-/// <summary>Per-user app settings in local app data (Par2Manager/settings.json).</summary>
+/// <summary>Per-user app settings in local app data (Par2Manager/settings.json). Settable properties, so a key missing
+/// from the file keeps its default when read (see RootConfig).</summary>
 public sealed record Settings
 {
-    public string? LastRoot { get; init; }
-    public string? EnginePath { get; init; }
+    public string? LastRoot { get; set; }
+    public string? EnginePath { get; set; }
 
     /// <summary>Height of the jobs panel, as last dragged.</summary>
-    public double JobsPanelHeight { get; init; } = 230;
+    public double JobsPanelHeight { get; set; } = 230;
 
     private static string FilePath => Path.Combine(Core.Catalog.AppDataFolder.Path, "settings.json");
 

@@ -77,6 +77,23 @@ public sealed class CatalogTests
     }
 
     [TestMethod]
+    public void Config_keys_missing_from_the_file_keep_their_defaults()
+    {
+        // An older root.json, or one edited by hand, lacks keys: those keep their defaults, not 0 or null.
+        var path = Path.Combine(_dir, "partial.json");
+        File.WriteAllText(path, "{ \"redundancyPercent\": 1.5 }");
+        var loaded = RootConfig.Load(path);
+        var defaults = new RootConfig();
+
+        Assert.AreEqual(1.5, loaded.RedundancyPercent);
+        Assert.AreEqual(defaults.RecoveryFileCount, loaded.RecoveryFileCount);
+        Assert.AreEqual(defaults.LargeFileBytes, loaded.LargeFileBytes);
+        Assert.AreEqual(defaults.VerifyIntervalDays, loaded.VerifyIntervalDays);
+        Assert.AreEqual(defaults.CreateStrategy, loaded.CreateStrategy);
+        CollectionAssert.AreEqual(defaults.ExcludedNames.ToList(), loaded.ExcludedNames.ToList());
+    }
+
+    [TestMethod]
     public void Config_without_root_id_gets_one_saved()
     {
         Directory.CreateDirectory(Path.Combine(_dir, ".par2manager"));

@@ -66,6 +66,15 @@ Run it by hand with `tools/build-par2.ps1` (Windows) or `tools/build-par2.sh` (L
 Integration tests look for the engine in `PAR2_EXE`, then `tools/par2/<platform>/`, then `PATH`; without one they are
 reported inconclusive. `-p:SkipPar2Build=true` skips the engine build.
 
+Publish one self-contained, trimmed build per platform, each with its own par2:
+
+```
+dotnet publish src/Par2Manager.App -c Release -r win-x64      # or -r linux-x64, on Linux
+```
+
+The engine for that platform must be in `tools/par2/<platform>/` first (the build makes it for the machine it runs on).
+A Windows build is about 51 MB, 22 MB zipped.
+
 The version comes from git tags through [GitVersion](https://gitversion.net) (`GitVersion.yml`): tag a release
 `v0.1.0` on `main`; until the first tag, builds are 0.1.0. It is computed when building with the `dotnet` CLI in a git
 checkout; Visual Studio builds and builds without `.git` are `0.0.0-dev`.
