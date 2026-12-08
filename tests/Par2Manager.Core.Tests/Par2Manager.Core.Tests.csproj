@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <!-- MSTest metapackage: framework, adapter and test SDK. -->
-    <PackageReference Include="MSTest" Version="4.*" />
+    <PackageReference Include="MSTest" Version="4.5.3" />
   </ItemGroup>
 
   <ItemGroup>
