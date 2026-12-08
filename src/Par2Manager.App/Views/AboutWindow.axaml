@@ -19,6 +19,17 @@
         <TextBlock Text="Index, create, verify and repair PAR2 parity against bitrot." TextWrapping="Wrap"
                    Foreground="{DynamicResource InkMuted}" />
         <TextBlock Text="Copyright © 2026 Jeroen Lodder · MIT License" FontSize="12.5" Foreground="{DynamicResource InkSubtle}" />
+        <!-- The engine does the heavy lifting: credited up front. -->
+        <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,6,0,0">
+          <TextBlock Text="Parity is created, verified and repaired by" VerticalAlignment="Center" />
+          <Button Click="EngineClick" Padding="0" Background="Transparent" BorderThickness="0" Cursor="Hand" VerticalAlignment="Center"
+                  ToolTip.Tip="https://github.com/animetosho/par2cmdline-turbo">
+            <TextBlock Text="par2cmdline-turbo" FontWeight="Bold" Foreground="{DynamicResource InkAccent}" />
+          </Button>
+          <TextBlock Text="by Anime Tosho." VerticalAlignment="Center" />
+        </StackPanel>
+        <TextBlock Text="It runs as a separate program under GPL-2.0-or-later; its licence is par2/COPYING next to Par2 Manager."
+                   FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource InkSubtle}" />
         <Button Content="{Binding ProjectLink}" Click="ProjectClick" Padding="0" Background="Transparent" BorderThickness="0"
                 Foreground="{DynamicResource InkAccent}" Cursor="Hand" HorizontalAlignment="Left" Margin="0,2,0,0"
                 ToolTip.Tip="Open the project page in your browser" />
@@ -27,8 +38,6 @@
 
     <!-- Actions -->
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,12,0,0">
-      <TextBlock Grid.Column="0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource InkSubtle}" VerticalAlignment="Center"
-                 Text="The par2 engine, par2cmdline-turbo, is GPL-2.0-or-later and runs as a separate program; its licence is par2/COPYING." />
       <Button Grid.Column="1" Content="Open licenses folder" Click="LicensesClick" IsVisible="{Binding HasLicensesFolder}" Margin="12,0,8,0" />
       <Button Grid.Column="2" Content="Close" Click="CloseClick" IsCancel="True" IsDefault="True" />
     </Grid>
@@ -51,7 +60,7 @@
                   <Button Grid.Column="0" Tag="{Binding Url}" Click="ComponentClick" IsVisible="{Binding HasUrl}"
                           Padding="0" Background="Transparent" BorderThickness="0" Cursor="Hand" HorizontalAlignment="Left"
                           HorizontalContentAlignment="Left" ToolTip.Tip="{Binding Url}">
-                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource InkAccent}" />
+                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontSize="12.5" FontWeight="{Binding Weight}" Foreground="{DynamicResource InkAccent}" />
                   </Button>
                   <TextBlock Grid.Column="0" Text="{Binding Name}" IsVisible="{Binding NoUrl}" FontSize="12.5" TextWrapping="Wrap" />
                   <TextBlock Grid.Column="1" Text="{Binding Version}" FontSize="12.5" Foreground="{DynamicResource InkMuted}"

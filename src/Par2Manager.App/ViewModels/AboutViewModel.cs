@@ -5,8 +5,11 @@ using System.Text.RegularExpressions;
 namespace Par2Manager.App.ViewModels;
 
 /// <summary>One row of the components table in THIRD-PARTY-NOTICES.md.</summary>
-public sealed record NoticeComponent(string Name, string? Url, string Version, string Licence)
+/// <param name="IsKey">Bold in the notices (**…**): the par2 engine, which does the parity work.</param>
+public sealed record NoticeComponent(string Name, string? Url, string Version, string Licence, bool IsKey = false)
 {
+    public Avalonia.Media.FontWeight Weight => IsKey ? Avalonia.Media.FontWeight.Bold : Avalonia.Media.FontWeight.Normal;
+
     public bool HasUrl => Url is not null;
     public bool NoUrl => Url is null;
 }
@@ -15,6 +18,9 @@ public sealed record NoticeComponent(string Name, string? Url, string Version, s
 public sealed partial class AboutViewModel
 {
     public const string ProjectUrl = "https://github.com/Jeroen6/par2manager";
+
+    /// <summary>The par2 engine that does the parity work.</summary>
+    public const string EngineUrl = "https://github.com/animetosho/par2cmdline-turbo";
 
     /// <summary>The notices file every build puts next to the app (THIRD-PARTY-NOTICES.md).</summary>
     public static string NoticesPath => Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.md");
@@ -66,8 +72,9 @@ public sealed partial class AboutViewModel
             var cells = line.Trim().Trim('|').Split('|').Select(c => c.Trim().Replace("`", "")).ToArray();
             if (cells.Length < 3) continue;
             var link = Link().Match(cells[0]);
-            components.Add(new NoticeComponent(Link().Replace(cells[0], "$1"), link.Success ? link.Groups[2].Value : null,
-                cells[1], cells[2]));
+            bool key = cells[0].StartsWith("**", StringComparison.Ordinal);
+            components.Add(new NoticeComponent(Link().Replace(cells[0].Replace("**", ""), "$1"), link.Success ? link.Groups[2].Value : null,
+                cells[1], cells[2], key));
         }
 
         var text = new StringBuilder();
@@ -81,7 +88,7 @@ public sealed partial class AboutViewModel
                 text.AppendLine(heading).AppendLine(new string('─', heading.Length));
                 continue;
             }
-            text.AppendLine(Link().Replace(line, "$1 ($2)").Replace("`", ""));
+            text.AppendLine(Link().Replace(line, "$1 ($2)").Replace("`", "").Replace("**", ""));
         }
         return (components, text.ToString().TrimEnd());
     }

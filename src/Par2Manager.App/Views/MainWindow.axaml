@@ -76,7 +76,8 @@
         </Grid>
         <TextBlock DockPanel.Dock="Top" Classes="label" IsVisible="{Binding !HasItems}"
                    Text="Verify, create and repair are queued here: verifies run as many at a time as the root allows, create and repair one at a time." />
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <!-- Right padding: the overlay scroll bar is drawn over the content and covered each job's cancel button. -->
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,0,16,0">
           <ItemsControl ItemsSource="{Binding Items}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:JobViewModel">

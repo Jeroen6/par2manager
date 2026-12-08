@@ -13,6 +13,9 @@ upstream notice files that are too long to repeat here (copied from the packages
 
 | Component | Version | Licence | Used for |
 | --- | --- | --- | --- |
+| **[par2cmdline-turbo](https://github.com/animetosho/par2cmdline-turbo)** by Anime Tosho, based on par2cmdline | v1.5.0 | GPL-2.0-or-later | the par2 engine: creates, verifies and repairs all parity; run as a separate program |
+| ↳ [ParPar](https://github.com/animetosho/ParPar) code (gf16, hasher) | | CC0-1.0 | inside par2cmdline-turbo |
+| ↳ [OpenCL headers](https://github.com/KhronosGroup/OpenCL-Headers) | v2023.04.17 | Apache-2.0 | inside par2cmdline-turbo |
 | [Avalonia](https://avaloniaui.net) (Avalonia, Desktop, Themes.Fluent, Skia, HarfBuzz, Win32, X11, FreeDesktop, Native, Remote.Protocol) | 12.2.1 | MIT | user interface |
 | [ANGLE](https://chromium.googlesource.com/angle/angle) (Avalonia.Angle.Windows.Natives) | 2.1.27548 | BSD-3-Clause | OpenGL on Windows |
 | [Inter](https://github.com/rsms/inter) font (Avalonia.Fonts.Inter) | 12.2.1 | font: SIL Open Font License 1.1; package: MIT | user interface font |
@@ -24,9 +27,6 @@ upstream notice files that are too long to repeat here (copied from the packages
 | [SQLitePCLRaw](https://github.com/ericsink/SQLitePCL.raw) | 2.1.13 | Apache-2.0 | SQLite binding |
 | [SQLite](https://sqlite.org) (e_sqlite3) | bundled with SQLitePCLRaw | public domain | catalog database |
 | [.NET runtime](https://github.com/dotnet/runtime) | 10 | MIT | self-contained releases |
-| [par2cmdline-turbo](https://github.com/animetosho/par2cmdline-turbo) | v1.5.0 | GPL-2.0-or-later | the par2 engine, run as a separate program |
-| ↳ [ParPar](https://github.com/animetosho/ParPar) code (gf16, hasher) | | CC0-1.0 | inside par2cmdline-turbo |
-| ↳ [OpenCL headers](https://github.com/KhronosGroup/OpenCL-Headers) | v2023.04.17 | Apache-2.0 | inside par2cmdline-turbo |
 
 Build and test only, not shipped: MSTest (MIT), Avalonia.BuildServices (MIT).
 

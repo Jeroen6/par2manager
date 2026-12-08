@@ -15,6 +15,9 @@ public sealed partial class AboutWindow : Window
     private async void ProjectClick(object? sender, RoutedEventArgs e) =>
         await Launcher.LaunchUriAsync(new Uri(AboutViewModel.ProjectUrl));
 
+    private async void EngineClick(object? sender, RoutedEventArgs e) =>
+        await Launcher.LaunchUriAsync(new Uri(AboutViewModel.EngineUrl));
+
     private async void ComponentClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string url }) await Launcher.LaunchUriAsync(new Uri(url));
