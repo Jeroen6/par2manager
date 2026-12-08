@@ -17,6 +17,10 @@ public sealed class SqliteCatalogStoreFactory : ICatalogStoreFactory
 /// </summary>
 public sealed class SqliteCatalogStore : ICatalogStore
 {
+    /// <summary>Microsoft.Data.Sqlite finds this initialisation by reflection, which trimming can remove; calling it
+    /// directly keeps the bundled SQLite in a trimmed build.</summary>
+    static SqliteCatalogStore() => SQLitePCL.Batteries_V2.Init();
+
     /// <summary>2: verify.kind (full verify or checked at creation).</summary>
     public const int SchemaVersion = 2;
 

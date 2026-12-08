@@ -10,6 +10,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Releases are trimmed: report anything that is not trim-safe in every build, not only when publishing. -->
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
   </PropertyGroup>
 
   <ItemGroup>
@@ -60,13 +62,48 @@
              Text="CommunityToolkit notices not found: update the version in Par2Manager.App.csproj and THIRD-PARTY-NOTICES.md." />
   </Target>
 
+  <!--
+    Publishing: one self-contained, trimmed build per platform, each with that platform's par2:
+      dotnet publish src/Par2Manager.App -c Release -r win-x64      (or -r linux-x64)
+    Without a platform the output would hold native libraries for 17 platforms and par2 for this machine only, so
+    publish stops with an error instead.
+  -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained Condition="'$(SelfContained)' == ''">true</SelfContained>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(SelfContained)' == 'true'">
+    <PublishTrimmed>true</PublishTrimmed>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- The platform whose par2 goes next to the app: the one published for, else this machine's. -->
+    <Par2Rid>$(RuntimeIdentifier)</Par2Rid>
+    <Par2Rid Condition="'$(Par2Rid)' == ''">$(NETCoreSdkRuntimeIdentifier)</Par2Rid>
+  </PropertyGroup>
+
+  <Target Name="CheckPublishPlatform" BeforeTargets="PrepareForPublish">
+    <Error Condition="'$(RuntimeIdentifier)' == ''"
+           Text="Publish for one platform: dotnet publish src/Par2Manager.App -c Release -r win-x64 (or -r linux-x64)." />
+    <Error Condition="!Exists('..\..\tools\par2\$(Par2Rid)\par2') and !Exists('..\..\tools\par2\$(Par2Rid)\par2.exe')"
+           Text="No par2 engine for $(Par2Rid) in tools/par2/$(Par2Rid)/: build it on that platform first (tools/build-par2.*)." />
+  </Target>
+
+  <!-- The SkiaSharp and HarfBuzz packages ship 100 MB of debug symbols next to their native libraries, and publish
+       copies everything in a package's native folder. Symbols from packages are left out; our own (small) are kept
+       for readable stack traces. -->
+  <Target Name="DropPackageSymbols" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(ResolvedFileToPublish.Extension)' == '.pdb' and '%(ResolvedFileToPublish.NuGetPackageId)' != ''" />
+    </ItemGroup>
+  </Target>
+
   <!-- Ship the engine next to the app: builds it from external/ when needed, copies tools/par2/<platform>/. -->
   <Import Project="..\..\tools\par2.targets" />
   <ItemGroup>
-    <None Include="..\..\tools\par2\$(NETCoreSdkRuntimeIdentifier)\par2*" Exclude="..\..\tools\par2\**\*.pdb"
+    <None Include="..\..\tools\par2\$(Par2Rid)\par2*" Exclude="..\..\tools\par2\**\*.pdb"
           Link="par2\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="..\..\tools\par2\$(NETCoreSdkRuntimeIdentifier)\COPYING" Link="par2\COPYING"
-          CopyToOutputDirectory="PreserveNewest" Visible="false" Condition="Exists('..\..\tools\par2\$(NETCoreSdkRuntimeIdentifier)\COPYING')" />
+    <None Include="..\..\tools\par2\$(Par2Rid)\COPYING" Link="par2\COPYING"
+          CopyToOutputDirectory="PreserveNewest" Visible="false" Condition="Exists('..\..\tools\par2\$(Par2Rid)\COPYING')" />
   </ItemGroup>
 
 </Project>

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Par2Manager.Core.Planning;
 
 namespace Par2Manager.Core.Catalog;
@@ -88,17 +89,20 @@ public sealed record RootConfig
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+        TypeInfoResolver = CoreJsonContext.Default,
     };
 
+    private static JsonTypeInfo<RootConfig> Info => (JsonTypeInfo<RootConfig>)Json.GetTypeInfo(typeof(RootConfig));
+
     public static RootConfig Load(string path) =>
-        JsonSerializer.Deserialize<RootConfig>(File.ReadAllText(path), Json)
+        JsonSerializer.Deserialize(File.ReadAllText(path), Info)
         ?? throw new InvalidDataException($"{path} is empty.");
 
     /// <summary>Writes via a temporary file and rename, so a crash never leaves a half-written file.</summary>
     public void Save(string path)
     {
         var tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
+        File.WriteAllText(tmp, JsonSerializer.Serialize(this, Info));
         File.Move(tmp, path, overwrite: true);
     }
 }

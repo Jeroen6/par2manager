@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Par2Manager.Core.Catalog;
 
@@ -52,7 +53,10 @@ public sealed class EventLog(string path)
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+        TypeInfoResolver = CoreJsonContext.Default,
     };
+
+    private static JsonTypeInfo<CatalogEvent> Info => (JsonTypeInfo<CatalogEvent>)Json.GetTypeInfo(typeof(CatalogEvent));
 
     public string Path { get; } = path;
 
@@ -61,7 +65,7 @@ public sealed class EventLog(string path)
     /// <summary>Thread-safe: parallel verifies append to the same log.</summary>
     public void Append(CatalogEvent e)
     {
-        var line = JsonSerializer.Serialize(e, Json) + "\n";
+        var line = JsonSerializer.Serialize(e, Info) + "\n";
         lock (_gate)
         {
             // One write call per line with FileShare.Read; WriteThrough so a crash loses at most this line.
@@ -82,7 +86,7 @@ public sealed class EventLog(string path)
             if (string.IsNullOrWhiteSpace(line)) continue;
             try
             {
-                var e = JsonSerializer.Deserialize<CatalogEvent>(line, Json);
+                var e = JsonSerializer.Deserialize(line, Info);
                 if (e is null) corrupt++;
                 else events.Add(e);
             }
