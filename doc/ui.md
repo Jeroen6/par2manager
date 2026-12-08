@@ -2,6 +2,13 @@
 
 The tree view is the current direction; a "formal archive" layout was explored and rejected.
 
+## About
+
+Opened by clicking the app icon and name at the left of the header. Shows the version (without build metadata; the
+full version with branch and commit as a tooltip), the copyright and MIT licence, and a link to the project on GitHub.
+Below that, the third-party notices: the `THIRD-PARTY-NOTICES.md` shipped next to the program, as selectable text. A
+button opens the `licenses/` folder with the longer upstream notice files.
+
 ## Principles
 
 - **Light and dark:** the app follows the system theme. Surfaces, lines and text are theme resources (`App.axaml`);

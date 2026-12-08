@@ -1,0 +1,47 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Par2Manager.App.ViewModels"
+        x:Class="Par2Manager.App.Views.AboutWindow"
+        x:DataType="vm:AboutViewModel" Icon="/Assets/icon.ico" Background="{DynamicResource PanelBg}"
+        Title="About Par2 Manager" Width="760" Height="620" MinWidth="520" MinHeight="400"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="20">
+    <!-- Name, version, licence, project link -->
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="0,0,0,16">
+      <Image Source="/Assets/icon-256.png" Width="56" Height="56" VerticalAlignment="Top" Margin="0,2,16,0"
+             RenderOptions.BitmapInterpolationMode="HighQuality" />
+      <StackPanel Grid.Column="1" Spacing="4">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <TextBlock Text="Par2 Manager" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Bottom" />
+          <SelectableTextBlock Text="{Binding Version}" FontSize="14" Foreground="{DynamicResource InkSubtle}"
+                               VerticalAlignment="Bottom" Margin="0,0,0,2" ToolTip.Tip="{Binding FullVersion}" />
+        </StackPanel>
+        <TextBlock Text="Index, create, verify and repair PAR2 parity against bitrot." TextWrapping="Wrap"
+                   Foreground="{DynamicResource InkMuted}" />
+        <TextBlock Text="Copyright © 2026 Jeroen Lodder · MIT License" FontSize="12.5" Foreground="{DynamicResource InkSubtle}" />
+        <Button Content="{Binding ProjectLink}" Click="ProjectClick" Padding="0" Background="Transparent" BorderThickness="0"
+                Foreground="{DynamicResource InkAccent}" Cursor="Hand" HorizontalAlignment="Left" Margin="0,2,0,0"
+                ToolTip.Tip="Open the project page in your browser" />
+      </StackPanel>
+    </Grid>
+
+    <!-- Actions -->
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,12,0,0">
+      <TextBlock Grid.Column="0" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource InkSubtle}" VerticalAlignment="Center"
+                 Text="The par2 engine, par2cmdline-turbo, is GPL-2.0-or-later and runs as a separate program; its licence is par2/COPYING." />
+      <Button Grid.Column="1" Content="Open licenses folder" Click="LicensesClick" IsVisible="{Binding HasLicensesFolder}" Margin="12,0,8,0" />
+      <Button Grid.Column="2" Content="Close" Click="CloseClick" IsCancel="True" IsDefault="True" />
+    </Grid>
+
+    <!-- Third-party notices -->
+    <DockPanel>
+      <TextBlock DockPanel.Dock="Top" Text="Third-party notices" Classes="label" Margin="0,0,0,6" />
+      <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4" Background="{DynamicResource PanelAltBg}">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+          <SelectableTextBlock Text="{Binding Notices}" Classes="mono" FontSize="12" Margin="12,10"
+                               Foreground="{DynamicResource InkBody}" />
+        </ScrollViewer>
+      </Border>
+    </DockPanel>
+  </DockPanel>
+</Window>

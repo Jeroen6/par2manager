@@ -63,6 +63,8 @@ public sealed partial class MainWindow : Window
         };
     }
 
+    private async void AboutClick(object? sender, RoutedEventArgs e) => await new AboutWindow().ShowDialog(this);
+
     /// <summary>Set once the user agreed to stop the jobs; the next close goes through.</summary>
     private bool _closeAgreed;
 
