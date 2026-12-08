@@ -1,0 +1,53 @@
+# Build and test on Windows and Linux, the engine included, for every push to main and every pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Visual Studio 2026: the engine builds with toolset v145 (tools/build-par2.ps1).
+          - name: Windows
+            os: windows-2025-vs2026
+            rid: win-x64
+            exe: par2.exe
+          # Ubuntu 22.04: an older glibc, so a par2 built here also runs on Debian 12 and later.
+          - name: Linux
+            os: ubuntu-22.04
+            rid: linux-x64
+            exe: par2
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # GitVersion needs the history and tags
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Engine build tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y build-essential autoconf automake
+
+      - name: Build
+        run: dotnet build Par2Manager.slnx -c Release
+
+      # The build only warns when the engine cannot be built; here that is a failure, or the engine tests would skip.
+      - name: Engine present
+        shell: bash
+        run: test -x "tools/par2/${{ matrix.rid }}/${{ matrix.exe }}" || test -f "tools/par2/${{ matrix.rid }}/${{ matrix.exe }}"
+
+      - name: Test
+        run: dotnet test Par2Manager.slnx -c Release --no-build

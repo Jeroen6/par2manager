@@ -1,0 +1,94 @@
+# Push a tag like v0.1.0 on main: tests both platforms, publishes them, and creates a DRAFT GitHub release with
+# Par2Manager-<version>-win-x64.zip, -linux-x64.tar.gz and par2manager_<version>_amd64.deb. Review it, then publish.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build a draft release for (e.g. v0.1.0)
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      matrix:
+        include:
+          - name: Windows
+            os: windows-2025-vs2026
+            rid: win-x64
+          - name: Linux
+            os: ubuntu-22.04
+            rid: linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Engine build tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y build-essential autoconf automake
+
+      - name: Test
+        run: dotnet test Par2Manager.slnx -c Release
+
+      - name: Publish
+        run: dotnet publish src/Par2Manager.App -c Release -r ${{ matrix.rid }} -o publish/Par2Manager
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = "$env:TAG".TrimStart('v')
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path publish/Par2Manager -DestinationPath "dist/Par2Manager-$version-win-x64.zip"
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          version="${TAG#v}"
+          mkdir -p dist
+          chmod +x publish/Par2Manager/Par2Manager publish/Par2Manager/par2/par2
+          tar -C publish -czf "dist/Par2Manager-$version-linux-x64.tar.gz" Par2Manager
+          bash tools/package-deb.sh publish/Par2Manager "$version" dist
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: dist-${{ matrix.rid }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          [[ "$TAG" == *-* ]] && prerelease="--prerelease"
+          gh release create "$TAG" dist/* --repo "${{ github.repository }}" --draft --generate-notes $prerelease \
+            --title "Par2 Manager ${TAG#v}"

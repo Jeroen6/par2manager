@@ -30,7 +30,17 @@ Bulk create parity files compatible with existing parity tools like [QuickPar](h
 Repair broken files.
 
 ## Download and Install
-Todo, for now build from source.
+
+Releases are on the [releases page](https://github.com/Jeroen6/par2manager/releases); each includes its own par2 engine
+and .NET, so nothing else needs to be installed.
+
+| Platform | Download | Install |
+| --- | --- | --- |
+| Windows (x64) | `Par2Manager-<version>-win-x64.zip` | Unzip anywhere and run `Par2Manager.exe`. Windows SmartScreen may warn about an unknown publisher: the build is not code-signed. |
+| Debian / Ubuntu (x64) | `par2manager_<version>_amd64.deb` | `sudo apt install ./par2manager_<version>_amd64.deb`, then start *Par2 Manager* from the menu or `par2manager`. |
+| Other Linux (x64) | `Par2Manager-<version>-linux-x64.tar.gz` | Unpack and run `Par2Manager/Par2Manager`. Needs ICU, fontconfig and X11 libraries. |
+
+Or build from source (below).
 
 ## Layout
 
@@ -74,6 +84,11 @@ dotnet publish src/Par2Manager.App -c Release -r win-x64      # or -r linux-x64,
 
 The engine for that platform must be in `tools/par2/<platform>/` first (the build makes it for the machine it runs on).
 A Windows build is about 51 MB, 22 MB zipped.
+
+**Releasing:** push a tag such as `v0.1.0` on `main`. The *Release* workflow (`.github/workflows/release.yml`) tests
+both platforms, publishes them, and creates a **draft** release with the zip, the tarball and the `.deb`; review it on
+GitHub and publish it. The *CI* workflow builds and tests every push to `main` and every pull request, and fails when
+the engine could not be built.
 
 The version comes from git tags through [GitVersion](https://gitversion.net) (`GitVersion.yml`): tag a release
 `v0.1.0` on `main`; until the first tag, builds are 0.1.0. It is computed in every build of a git checkout (the `dotnet`
