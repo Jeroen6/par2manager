@@ -23,6 +23,7 @@ verify or repair on demand.
 | Tree updates after every finished create or repair | |
 | Reopens the last root at start | Ask at start whether to continue with the last root |
 | | Several instances: keep two instances (or two computers) from working in the same root at once; approach open |
+| | System-wide par2 limit, like MultiPar: jobs of all instances on one computer share the concurrency limits, so a second instance waits instead of running par2 alongside the first (a named semaphore on Windows, lock files on Linux) |
 | Job queue with progress and cancel | Estimated time per job, for the queue and for a plan (see *Planned: estimated time*) |
 
 ## The `.par2manager` folder
