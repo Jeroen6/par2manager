@@ -17,10 +17,12 @@ verify or repair on demand.
 | Strategies: per folder, per file, each with tickbox exceptions | Bitrot-versus-edit automatic repair |
 | Verify and repair a node on demand | Job history across sessions |
 | Concurrency by physical disk / server | Incremental re-index (cache parsed par2 files) |
-| Settings per root, strategy diagrams | Installer and Linux desktop entry (the icon is ready) |
+| Settings per root, strategy diagrams | Windows installer (the `.deb` already installs a menu entry and icon) |
 | Light and dark theme (follows the system), app icon | Theme choice in the app (System / Light / Dark) |
 | Root name selectable; double-click opens the file manager | |
 | Tree updates after every finished create or repair | |
+| Reopens the last root at start | Ask at start whether to continue with the last root |
+| | Several instances: keep two instances (or two computers) from working in the same root at once; approach open |
 | Job queue with progress and cancel | Estimated time per job, for the queue and for a plan (see *Planned: estimated time*) |
 
 ## The `.par2manager` folder
