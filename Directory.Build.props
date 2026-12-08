@@ -1,0 +1,16 @@
+<Project>
+  <!--
+    Version from git (GitVersion.yml) for the shipped projects in src/. GitVersion.MsBuild runs only on the dotnet CLI's
+    MSBuild and needs a git checkout: Visual Studio's MSBuild (.NET Framework) and a source archive without .git get
+    the fallback version instead of a failing build. Releases are built with the dotnet CLI, so they get the real one.
+    -p:UseGitVersion=false turns it off.
+  -->
+  <PropertyGroup>
+    <Version>0.0.0-dev</Version>
+    <UseGitVersion Condition="'$(UseGitVersion)' == '' and '$(MSBuildRuntimeType)' == 'Core' and Exists('$(MSBuildThisFileDirectory).git')
+                              and $([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)').Replace('\', '/').StartsWith('src/'))">true</UseGitVersion>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UseGitVersion)' == 'true'">
+    <PackageReference Include="GitVersion.MsBuild" Version="7.0.1" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

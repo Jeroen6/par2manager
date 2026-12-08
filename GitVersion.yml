@@ -1,0 +1,4 @@
+# Version from git tags (GitVersion 7 layout): tag a release as v0.1.0 on main; until the first tag, builds are 0.1.0.
+workflow: GitHubFlow/v1
+calculation:
+  next-version: 0.1.0
