@@ -47,9 +47,12 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:NoticeComponent">
                 <Grid ColumnDefinitions="*,130,200" Margin="0,2">
-                  <Button Grid.Column="0" Content="{Binding Name}" Tag="{Binding Url}" Click="ComponentClick" IsVisible="{Binding HasUrl}"
+                  <!-- A TextBlock as content: a string would treat "_" as an access key (e_sqlite3) and could not wrap. -->
+                  <Button Grid.Column="0" Tag="{Binding Url}" Click="ComponentClick" IsVisible="{Binding HasUrl}"
                           Padding="0" Background="Transparent" BorderThickness="0" Cursor="Hand" HorizontalAlignment="Left"
-                          Foreground="{DynamicResource InkAccent}" FontSize="12.5" ToolTip.Tip="{Binding Url}" />
+                          HorizontalContentAlignment="Left" ToolTip.Tip="{Binding Url}">
+                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource InkAccent}" />
+                  </Button>
                   <TextBlock Grid.Column="0" Text="{Binding Name}" IsVisible="{Binding NoUrl}" FontSize="12.5" TextWrapping="Wrap" />
                   <TextBlock Grid.Column="1" Text="{Binding Version}" FontSize="12.5" Foreground="{DynamicResource InkMuted}"
                              TextWrapping="Wrap" Margin="8,0" />

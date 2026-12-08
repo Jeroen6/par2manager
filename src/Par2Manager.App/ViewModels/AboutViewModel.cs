@@ -63,7 +63,7 @@ public sealed partial class AboutViewModel
         foreach (var line in lines.SkipWhile(l => !l.StartsWith("| Component", StringComparison.Ordinal)).Skip(2)
                      .TakeWhile(l => l.StartsWith('|')))
         {
-            var cells = line.Trim().Trim('|').Split('|').Select(c => c.Trim()).ToArray();
+            var cells = line.Trim().Trim('|').Split('|').Select(c => c.Trim().Replace("`", "")).ToArray();
             if (cells.Length < 3) continue;
             var link = Link().Match(cells[0]);
             components.Add(new NoticeComponent(Link().Replace(cells[0], "$1"), link.Success ? link.Groups[2].Value : null,
