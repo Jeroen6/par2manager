@@ -14,7 +14,7 @@
       <Grid ColumnDefinitions="Auto,Auto,*,Auto">
         <!-- The app name opens About (version, licence, project link, third-party notices). -->
         <Button Grid.Column="0" Click="AboutClick" Padding="4,2" Margin="-4,0,12,0" Background="Transparent" BorderThickness="0"
-                VerticalAlignment="Center" Cursor="Hand" ToolTip.Tip="About Par2 Manager">
+                VerticalAlignment="Center" Cursor="Hand" ToolTip.Tip="About Par2 Manager" AutomationProperties.Name="About Par2 Manager">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Image Source="/Assets/icon-256.png" Width="22" Height="22" RenderOptions.BitmapInterpolationMode="HighQuality" />
             <TextBlock Text="Par2 Manager" FontWeight="Bold" FontSize="15" VerticalAlignment="Center" />

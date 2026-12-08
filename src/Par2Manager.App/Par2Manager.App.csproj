@@ -71,6 +71,8 @@
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
     <SelfContained Condition="'$(SelfContained)' == ''">true</SelfContained>
   </PropertyGroup>
+  <!-- The one trim warning left (IL2026 in ComActivator) is about .NET's own code for being activated as a COM server,
+       which this app never is; Avalonia keeps BuiltInComInteropSupport for Windows integration. -->
   <PropertyGroup Condition="'$(SelfContained)' == 'true'">
     <PublishTrimmed>true</PublishTrimmed>
   </PropertyGroup>
