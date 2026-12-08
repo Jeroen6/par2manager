@@ -33,15 +33,36 @@
       <Button Grid.Column="2" Content="Close" Click="CloseClick" IsCancel="True" IsDefault="True" />
     </Grid>
 
-    <!-- Third-party notices -->
-    <DockPanel>
-      <TextBlock DockPanel.Dock="Top" Text="Third-party notices" Classes="label" Margin="0,0,0,6" />
-      <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4" Background="{DynamicResource PanelAltBg}">
-        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-          <SelectableTextBlock Text="{Binding Notices}" Classes="mono" FontSize="12" Margin="12,10"
-                               Foreground="{DynamicResource InkBody}" />
-        </ScrollViewer>
-      </Border>
-    </DockPanel>
+    <!-- Third-party notices: the components table, then the licence texts (from THIRD-PARTY-NOTICES.md) -->
+    <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="4" Background="{DynamicResource PanelAltBg}">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="14,10" Spacing="6">
+          <TextBlock Text="Third-party components" FontWeight="SemiBold" />
+          <Grid ColumnDefinitions="*,130,200" Margin="0,2,0,0">
+            <TextBlock Grid.Column="0" Text="Component" Classes="label" />
+            <TextBlock Grid.Column="1" Text="Version" Classes="label" />
+            <TextBlock Grid.Column="2" Text="Licence" Classes="label" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding Components}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:NoticeComponent">
+                <Grid ColumnDefinitions="*,130,200" Margin="0,2">
+                  <Button Grid.Column="0" Content="{Binding Name}" Tag="{Binding Url}" Click="ComponentClick" IsVisible="{Binding HasUrl}"
+                          Padding="0" Background="Transparent" BorderThickness="0" Cursor="Hand" HorizontalAlignment="Left"
+                          Foreground="{DynamicResource InkAccent}" FontSize="12.5" ToolTip.Tip="{Binding Url}" />
+                  <TextBlock Grid.Column="0" Text="{Binding Name}" IsVisible="{Binding NoUrl}" FontSize="12.5" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="1" Text="{Binding Version}" FontSize="12.5" Foreground="{DynamicResource InkMuted}"
+                             TextWrapping="Wrap" Margin="8,0" />
+                  <TextBlock Grid.Column="2" Text="{Binding Licence}" FontSize="12.5" TextWrapping="Wrap" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Text="Licence texts" FontWeight="SemiBold" Margin="0,14,0,0" />
+          <SelectableTextBlock Text="{Binding LicenceTexts}" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace"
+                               FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource InkBody}" />
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
   </DockPanel>
 </Window>
