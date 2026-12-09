@@ -161,10 +161,11 @@ public sealed class CatalogFolder : IDisposable
                 File.Move(db + suffix, $"{db}.corrupt-{stamp}{suffix}", overwrite: true);
     }
 
-    /// <summary>Indexes the root, saves the result in the catalog and logs it.</summary>
-    public RootIndex Index()
+    /// <summary>Indexes the root, saves the result in the catalog and logs it. A cancelled index saves nothing.</summary>
+    public RootIndex Index(CancellationToken ct = default)
     {
-        var index = RootIndexer.Index(RootPath, new IndexOptions { ExcludedFileNames = Config.ExcludedNames });
+        var index = RootIndexer.Index(RootPath, new IndexOptions { ExcludedFileNames = Config.ExcludedNames }, ct);
+        ct.ThrowIfCancellationRequested();
         var now = DateTime.UtcNow;
         Store.SaveIndex(index, now);
         Log.Append(new CatalogEvent

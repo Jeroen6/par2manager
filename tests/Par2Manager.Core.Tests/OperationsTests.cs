@@ -66,6 +66,19 @@ public sealed class OperationsTests
         root.Folders["photos"].Files.Single(f => f.RelPath == rel);
 
     [TestMethod]
+    public void A_cancelled_index_stops_and_saves_nothing()
+    {
+        using var catalog = CatalogFolder.Open(_root, new InMemoryCatalogStoreFactory());
+        var events = catalog.Log.ReadAll().Events.Count();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        Assert.ThrowsExactly<OperationCanceledException>(() => catalog.Index(cts.Token));
+        Assert.AreEqual(events, catalog.Log.ReadAll().Events.Count(), "no indexed event");
+        Assert.IsNull(catalog.Store.LastIndexedUtc);
+        Assert.IsTrue(catalog.Index().Files.Count > 0, "a later index still works");
+    }
+
+    [TestMethod]
     public async Task Verify_records_ok_and_files_become_intact()
     {
         using var catalog = CatalogFolder.Open(_root, new InMemoryCatalogStoreFactory());
