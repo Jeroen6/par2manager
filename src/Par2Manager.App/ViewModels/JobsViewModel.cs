@@ -59,11 +59,18 @@ public sealed partial class JobsViewModel : ObservableObject
             Items.Add(vm);
             OnPropertyChanged(nameof(HasItems));
         }
-        bool wasFinished = vm.IsFinished;
+        bool wasFinished = vm.IsFinished, wasRunning = vm.IsRunning;
         vm.Refresh();
         Recount();
+        if (!wasRunning && vm.IsRunning) JobStarted?.Invoke(vm);
         if (!wasFinished && vm.IsFinished) _finished(job);
     }
+
+    /// <summary>A job began to run; the list scrolls to keep the running work in view.</summary>
+    public event Action<JobViewModel>? JobStarted;
+
+    /// <summary>The first running job in list order, which the list keeps at its top.</summary>
+    public JobViewModel? FirstRunning => Items.FirstOrDefault(i => i.IsRunning);
 
     /// <summary>The theme changed: state colours are picked again.</summary>
     public void Recolour()
