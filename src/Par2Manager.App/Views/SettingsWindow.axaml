@@ -37,7 +37,9 @@
       <Button Content="Save" Classes="primary" IsDefault="True" Click="SaveClick" />
     </StackPanel>
 
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0">
+    <!-- AllowAutoHide off: the Fluent theme then gives the scroll bar its own column instead of drawing it over the
+         right edge of the form (number boxes, hints). -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False" Padding="0,0,8,0">
       <StackPanel>
         <TextBlock Classes="section" Text="Protection" />
         <Grid Classes="form" ColumnDefinitions="190,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">

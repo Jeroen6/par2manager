@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Avalonia.Platform.Storage;
 using Par2Manager.App.ViewModels;
@@ -60,7 +61,34 @@ public sealed partial class MainWindow : Window
             vm.ShowRepair = repair => new RepairWindow { DataContext = repair }.ShowDialog<RepairChoice?>(this);
             vm.ConfirmPlan = plan => new PlanWindow { DataContext = plan }.ShowDialog<Core.Planning.CreatePlan?>(this);
             vm.ShowSettings = settings => new SettingsWindow { DataContext = settings }.ShowDialog<Core.Catalog.RootConfig?>(this);
+            // Each opened root gets a new job list.
+            vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.Jobs)) WatchJobs(vm.Jobs); };
+            WatchJobs(vm.Jobs);
         };
+    }
+
+    private JobsViewModel? _watchedJobs;
+
+    private void WatchJobs(JobsViewModel? jobs)
+    {
+        if (_watchedJobs is not null) _watchedJobs.JobStarted -= FollowRunningJob;
+        _watchedJobs = jobs;
+        if (jobs is not null) jobs.JobStarted += FollowRunningJob;
+    }
+
+    /// <summary>
+    /// A job started: scroll the job list so the first running job is at the top, with the queue below it. Left alone
+    /// while the pointer is over the list, so it does not jump away from what the user is reading. Posted at
+    /// background priority so the rows have been laid out.
+    /// </summary>
+    private void FollowRunningJob(JobViewModel _)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (JobsScroll.IsPointerOver || _watchedJobs?.FirstRunning is not { } first) return;
+            if (JobsList.ContainerFromItem(first) is not Control row || row.TranslatePoint(default, JobsList) is not { } top) return;
+            JobsScroll.Offset = new Vector(0, Math.Max(0, top.Y));
+        }, DispatcherPriority.Background);
     }
 
     private async void AboutClick(object? sender, RoutedEventArgs e) => await new AboutWindow().ShowDialog(this);
