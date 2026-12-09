@@ -56,7 +56,12 @@ public sealed class FolderNode
     public int OverlapCount { get; internal set; }
     public int NeverVerifiedCount { get; internal set; }
     public int OverdueCount { get; internal set; }
+    /// <summary>Files on disk under another name than their set knows them by (confirmed renames).</summary>
+    public int RenamedCount { get; internal set; }
     public int NoParityCount => FileCount - CoveredCount;
+
+    /// <summary>A set stored directly in this folder covers a file under another name.</summary>
+    public bool HasRenamedSet { get; internal set; }
 
     /// <summary>Sets whose index .par2 file lies in this folder or below.</summary>
     public int SetCount { get; internal set; }
@@ -79,7 +84,9 @@ public sealed record FileNode(
     IReadOnlyList<ParSet> Sets,
     DateTime? LastVerifiedUtc,
     /// <summary>For files gone from disk: the set that names them.</summary>
-    ParSet? MissingFrom = null)
+    ParSet? MissingFrom = null,
+    /// <summary>The name a set knows the file by, when par2 confirmed it under this one (a rename).</summary>
+    string? RenamedFrom = null)
 {
     public bool OnDisk => MissingFrom is null;
 }
@@ -125,9 +132,11 @@ public static class CoverageTree
         Health best = Health.Damaged;
         DateTime? bestVerified = null;
         bool first = true;
+        string? renamedFrom = null;
         foreach (var set in sets)
         {
             var member = set.Members.First(m => m.ResolvedRelPath == f.RelPath);
+            renamedFrom ??= member.RenamedFrom;
             ctx.LatestVerifies.TryGetValue(set.RecoverySetId, out var v);
             Health h;
             if (v is not null && v.Outcome != VerifyOutcome.Ok && v.DamagedFiles.Contains(f.RelPath)) h = Health.Damaged;
@@ -146,7 +155,7 @@ public static class CoverageTree
             }
             first = false;
         }
-        return new FileNode(f.RelPath, f.Size, best, false, sets, bestVerified);
+        return new FileNode(f.RelPath, f.Size, best, false, sets, bestVerified, RenamedFrom: renamedFrom);
     }
 
     /// <summary>
@@ -186,7 +195,9 @@ public static class CoverageTree
             if (f.Health == Health.Changed) node.ChangedCount++;
             if (f.Health == Health.Damaged) node.DamagedCount++;
             if (f.Health == Health.Overdue) node.OverdueCount++;
+            if (f.RenamedFrom is not null) node.RenamedCount++;
         }
+        node.HasRenamedSet = setsHere.Any(s => s.Members.Any(m => m.RenamedFrom is not null));
 
         foreach (var child in node.Folders.Values)
         {
@@ -202,6 +213,7 @@ public static class CoverageTree
             node.OverlapCount += child.OverlapCount;
             node.NeverVerifiedCount += child.NeverVerifiedCount;
             node.OverdueCount += child.OverdueCount;
+            node.RenamedCount += child.RenamedCount;
             setCount += child.SetCount;
             if (child.OldestSetCreatedUtc is { } c) oldestCreated = Min(oldestCreated, c);
             if (child.OldestVerifiedUtc is { } v) oldestVerified = Min(oldestVerified, v);

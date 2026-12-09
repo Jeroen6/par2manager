@@ -92,11 +92,14 @@ public static class RepairAssessor
     public static SetAssessment FromRun(SetRunResult run, string rootPath)
     {
         var r = run.Engine;
-        var names = r.Problems.Select(f => RootIndexer.Resolve(run.Set.BasePath, f.Name) ?? f.Name).ToList();
+        // A member par2 found under another name is intact; it needs no repair.
+        var names = r.Problems.Where(f => !r.Matches.Any(m => m.TargetName == f.Name))
+            .Select(f => VerifyService.CurrentPath(run.Set, f.Name)).ToList();
         var files = Files(run.Set, names, rootPath, r);
         var verdict = r.ExitCode switch
         {
             Par2ExitCode.Success when r.AllCorrect => RepairVerdict.Intact,
+            Par2ExitCode.RepairPossible when r.OnlyRenamed => RepairVerdict.Intact,
             Par2ExitCode.Success or Par2ExitCode.RepairPossible => RepairVerdict.Repairable,
             Par2ExitCode.RepairNotPossible => RepairVerdict.NotRepairable,
             _ => RepairVerdict.Unknown,

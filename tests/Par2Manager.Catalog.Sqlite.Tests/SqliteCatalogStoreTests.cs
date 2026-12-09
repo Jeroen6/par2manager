@@ -118,6 +118,38 @@ public sealed class SqliteCatalogStoreTests
     }
 
     [TestMethod]
+    public void Renames_round_trip_and_a_version_2_catalog_is_upgraded()
+    {
+        var t = new DateTime(2026, 12, 9, 10, 0, 0, DateTimeKind.Utc);
+        using (var store = SqliteCatalogStore.Open(Db, StorageMedia.Hdd))
+            store.RecordVerify(V(SetA, t));
+        SqliteConnection.ClearAllPools();
+        using (var db = new SqliteConnection($"Data Source={Db};Pooling=False"))
+        {
+            db.Open();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = "DROP TABLE renamed_file; UPDATE meta SET value='2' WHERE key='schema_version';";
+            cmd.ExecuteNonQuery();
+        }
+
+        var rename = new ConfirmedRename(SetA, new Par2Id(new UInt128(7, 7)), "show/Show - s01e01 - Pilot.mkv", 30_000, t);
+        using (var store = SqliteCatalogStore.Open(Db, StorageMedia.Hdd))
+        {
+            Assert.AreEqual(0, store.Renames().Count);
+            store.ReplaceRenames([rename]);
+        }
+        using (var store = SqliteCatalogStore.Open(Db, StorageMedia.Hdd))
+        {
+            var back = store.Renames().Single();
+            Assert.AreEqual(rename, back);
+            Assert.AreEqual(DateTimeKind.Utc, back.LastWriteUtc.Kind);
+            Assert.AreEqual(1, store.VerifyHistory(SetA).Count, "history survives the upgrade");
+            store.ReplaceRenames([]);
+            Assert.AreEqual(0, store.Renames().Count);
+        }
+    }
+
+    [TestMethod]
     public void Backup_is_a_readable_copy()
     {
         using (var s = SqliteCatalogStore.Open(Db, StorageMedia.Hdd))

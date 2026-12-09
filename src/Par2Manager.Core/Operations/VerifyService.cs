@@ -13,12 +13,18 @@ public sealed record SetRunResult(ParSet Set, VerifyRecord Record, Par2RunResult
 /// </summary>
 public sealed class VerifyService(CatalogFolder catalog, Par2Engine engine)
 {
-    public async Task<SetRunResult> VerifySetAsync(ParSet set, IProgress<Par2Progress>? progress = null, CancellationToken ct = default)
+    /// <param name="index">The index the set comes from. With it, files that may be members under another name are
+    /// passed to par2 (<see cref="RenameCandidates"/>), and the renames it confirms are stored in the catalog.</param>
+    public async Task<SetRunResult> VerifySetAsync(ParSet set, IProgress<Par2Progress>? progress = null, CancellationToken ct = default,
+        RootIndex? index = null)
     {
         var started = DateTime.UtcNow;
-        var result = await engine.VerifyAsync(Abs(set.Par2Files[0]), Abs(set.BasePath), null, progress, ct);
+        var extra = index is null ? [] : RenameCandidates.For(index, set);
+        var result = await engine.VerifyAsync(Abs(set.Par2Files[0]), Abs(set.BasePath), null, progress, ct,
+            extra.Select(Abs).ToList());
         var record = ToRecord(set, result, started, DateTime.UtcNow);
         catalog.RecordVerify(record, set.Par2Files[0]);
+        if (index is not null && record.Outcome != VerifyOutcome.Failed) catalog.RecordRenames(set, result, extra);
         return new SetRunResult(set, record, result);
     }
 
@@ -40,7 +46,7 @@ public sealed class VerifyService(CatalogFolder catalog, Par2Engine engine)
             {
                 ct.ThrowIfCancellationRequested();
                 var p = progress is null ? null : new Relay(set, progress);
-                var result = await VerifySetAsync(set, p, ct);
+                var result = await VerifySetAsync(set, p, ct, index);
                 completed?.Invoke(result);
                 return result;
             }
@@ -64,14 +70,29 @@ public sealed class VerifyService(CatalogFolder catalog, Par2Engine engine)
         var outcome = r.ExitCode switch
         {
             Par2ExitCode.Success when r.AllCorrect => VerifyOutcome.Ok,
+            // Every block there, only names differ: renamed files are intact (doc/spec.md, Renamed files).
+            Par2ExitCode.RepairPossible when r.OnlyRenamed => VerifyOutcome.Ok,
             Par2ExitCode.Success or Par2ExitCode.RepairPossible or Par2ExitCode.RepairNotPossible => VerifyOutcome.Damaged,
             _ => VerifyOutcome.Failed,
         };
+        // A member found under another name is not damaged; a damaged member under another name is named by the
+        // path it has now, where the tree shows it.
         var damagedFiles = r.Problems
-            .Select(f => RootIndexer.Resolve(set.BasePath, f.Name) ?? f.Name)
+            .Where(f => !(f.Status == Par2FileStatus.Missing && r.Matches.Any(m => m.TargetName == f.Name)))
+            .Select(f => CurrentPath(set, f.Name))
             .Distinct(StringComparer.Ordinal)
             .ToList();
         return new VerifyRecord(set.RecoverySetId, started, finished, outcome, r.DamagedBlocks, r.RecoveryBlocksAvailable ?? 0, damagedFiles);
+    }
+
+    /// <summary>The root-relative path of a member as the engine names it: its current name when it was found under
+    /// another one.</summary>
+    internal static string CurrentPath(ParSet set, string engineName)
+    {
+        var named = RootIndexer.Resolve(set.BasePath, engineName) ?? engineName;
+        var renamed = set.Members.FirstOrDefault(m => m.RenamedFrom is not null
+            && string.Equals(m.RenamedFrom, named, StringComparison.OrdinalIgnoreCase));
+        return renamed?.ResolvedRelPath ?? named;
     }
 
     private string Abs(string rel) =>

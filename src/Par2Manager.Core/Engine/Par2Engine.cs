@@ -74,17 +74,26 @@ public sealed class Par2Engine(string executablePath)
     }
 
     /// <summary>Verifies the set of <paramref name="par2File"/>. Exit code 0 = all files correct.</summary>
+    /// <param name="extraFiles">Absolute paths of other files to scan: a member found in one under another name is
+    /// reported as a match (<see cref="Par2RunResult.Matches"/>), so renamed files are recognised.</param>
     public Task<Par2RunResult> VerifyAsync(string par2File, string? basePath = null, int? memoryMB = null,
-        IProgress<Par2Progress>? progress = null, CancellationToken ct = default) =>
-        RunParsedAsync(BuildArgs("v", par2File, basePath, memoryMB), Path.GetDirectoryName(Path.GetFullPath(par2File)), progress, ct);
+        IProgress<Par2Progress>? progress = null, CancellationToken ct = default, IReadOnlyList<string>? extraFiles = null) =>
+        RunParsedAsync(BuildArgs("v", par2File, basePath, memoryMB, extraFiles, renameOnly: false),
+            Path.GetDirectoryName(Path.GetFullPath(par2File)), progress, ct);
 
     /// <summary>
     /// Repairs the set of <paramref name="par2File"/>. The engine keeps a damaged file as "&lt;name&gt;.1" next to the
-    /// repaired one (no purge).
+    /// repaired one (no purge). An extra file that is a perfect copy of a member is renamed back to the member's name;
+    /// with extra files the engine runs with -O, so it takes only perfect matches from them and never harvests blocks
+    /// from an unrelated file of the same size.
     /// </summary>
     public Task<Par2RunResult> RepairAsync(string par2File, string? basePath = null, int? memoryMB = null,
-        IProgress<Par2Progress>? progress = null, CancellationToken ct = default) =>
-        RunParsedAsync(BuildArgs("r", par2File, basePath, memoryMB), Path.GetDirectoryName(Path.GetFullPath(par2File)), progress, ct);
+        IProgress<Par2Progress>? progress = null, CancellationToken ct = default, IReadOnlyList<string>? extraFiles = null) =>
+        RunParsedAsync(BuildArgs("r", par2File, basePath, memoryMB, extraFiles, renameOnly: extraFiles is { Count: > 0 }),
+            Path.GetDirectoryName(Path.GetFullPath(par2File)), progress, ct);
+
+    /// <summary>Extra files beyond this many characters of command line are left out (Windows allows 32,767).</summary>
+    internal const int ExtraFilesMaxChars = 24_000;
 
     /// <summary>Creates a set. The file list is passed on stdin, so any number of files fits.</summary>
     public async Task<Par2RunResult> CreateAsync(Par2CreateRequest request, IProgress<Par2Progress>? progress = null,
@@ -117,13 +126,22 @@ public sealed class Par2Engine(string executablePath)
         return parser.Result(exit, output, sw.Elapsed);
     }
 
-    private static List<string> BuildArgs(string command, string par2File, string? basePath, int? memoryMB)
+    internal static List<string> BuildArgs(string command, string par2File, string? basePath, int? memoryMB,
+        IReadOnlyList<string>? extraFiles = null, bool renameOnly = false)
     {
         var args = new List<string> { command };
         if (memoryMB is { } m) args.Add($"-m{m}");
+        if (renameOnly) args.Add("-O");
         if (basePath is not null) args.Add($"-B{Path.GetFullPath(basePath)}");
         args.Add("--");
         args.Add(Path.GetFullPath(par2File));
+        int chars = 0;
+        foreach (var extra in extraFiles ?? [])
+        {
+            var full = Path.GetFullPath(extra);
+            if ((chars += full.Length + 3) > ExtraFilesMaxChars) break;
+            args.Add(full);
+        }
         return args;
     }
 

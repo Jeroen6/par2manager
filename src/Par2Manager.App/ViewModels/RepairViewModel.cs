@@ -40,10 +40,14 @@ public sealed partial class RepairViewModel : ObservableObject
     /// <summary>A check ran, so verify results changed; the main window rebuilds its tree.</summary>
     public bool Checked { get; private set; }
 
-    public RepairViewModel(CatalogFolder catalog, Par2Engine engine, IReadOnlyList<ParSet> sets)
+    /// <summary>The index the sets come from; the check hands par2 possible renames from it.</summary>
+    private readonly RootIndex? _index;
+
+    public RepairViewModel(CatalogFolder catalog, Par2Engine engine, IReadOnlyList<ParSet> sets, RootIndex? index = null)
     {
         _catalog = catalog;
         _engine = engine;
+        _index = index;
         var latest = catalog.Store.LatestVerifies();
         foreach (var s in sets)
             Sets.Add(new RepairSetViewModel(RepairAssessor.FromRecord(s, latest.GetValueOrDefault(s.RecoverySetId), catalog.RootPath)));
@@ -122,7 +126,7 @@ public sealed partial class RepairViewModel : ObservableObject
                         running[card] = p.Phase == "Scanning" ? p.Percent : 0;
                         Update();
                     });
-                    var run = await service.VerifySetAsync(card.Assessment.Set, progress, ct);
+                    var run = await service.VerifySetAsync(card.Assessment.Set, progress, ct, _index);
                     card.Update(RepairAssessor.FromRun(run, _catalog.RootPath));
                     Checked = true;
                 }

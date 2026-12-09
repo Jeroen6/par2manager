@@ -10,6 +10,7 @@ public sealed partial class Par2OutputParser
 {
     private readonly List<Par2FileResult> _files = [];
     private readonly Dictionary<string, int> _fileIndex = new(StringComparer.Ordinal);
+    private readonly List<Par2Match> _matches = [];
     private int? _dataAvailable, _dataTotal, _recoveryAvailable, _short;
     private bool _repairComplete;
     private bool _inRepairedSection;
@@ -25,6 +26,9 @@ public sealed partial class Par2OutputParser
 
     [GeneratedRegex(@"^Target: ""(?<name>.+)"" - (?<detail>.+)$")]
     private static partial Regex OtherTargetLine();
+
+    [GeneratedRegex(@"^File: ""(?<found>.+)"" - is a match for ""(?<target>.+)""\.$")]
+    private static partial Regex MatchLine();
 
     [GeneratedRegex(@"^You have (\d+) out of (\d+) data blocks available\.")]
     private static partial Regex DataBlocksLine();
@@ -76,7 +80,12 @@ public sealed partial class Par2OutputParser
             return null;
         }
 
-        if ((m = DataBlocksLine().Match(line)).Success)
+        if ((m = MatchLine().Match(line)).Success)
+        {
+            var match = new Par2Match(Normalize(m.Groups["found"].Value), Normalize(m.Groups["target"].Value));
+            if (!_matches.Contains(match)) _matches.Add(match); // a repair prints the scan twice
+        }
+        else if ((m = DataBlocksLine().Match(line)).Success)
         {
             _dataAvailable = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
             _dataTotal = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
@@ -108,6 +117,7 @@ public sealed partial class Par2OutputParser
     {
         ExitCode = Enum.IsDefined(typeof(Par2ExitCode), exitCode) ? (Par2ExitCode)exitCode : Par2ExitCode.LogicError,
         Files = _files.ToList(),
+        Matches = _matches.ToList(),
         DataBlocksAvailable = _dataAvailable,
         DataBlocksTotal = _dataTotal,
         RecoveryBlocksAvailable = _recoveryAvailable,

@@ -55,7 +55,8 @@ recovery set ID, resolves names against the best base folder and classifies the 
 `CatalogFolder.Open(root, factory)` creates or opens `.par2manager` (falling back to app data when the root is read-only),
 loads or creates `root.json`, reads `events.jsonl`, and opens the store through `ICatalogStoreFactory`, recovering
 from the backup or the log when needed. `Index()` saves a fresh index and logs it; `RecordVerify()` writes to the store
-and the log; disposing a healthy session refreshes `catalog.db.bak`.
+and the log; `RecordRenames()` stores the renames par2 confirmed (see `RenameCandidates`) and `Index()` passes them
+to the indexer, dropping those whose file changed; disposing a healthy session refreshes `catalog.db.bak`.
 
 `ICatalogStore` has an in-memory implementation (tests, and builds without NuGet via `-p:NoSqlite=true`) and the
 SQLite implementation.

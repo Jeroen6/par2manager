@@ -31,6 +31,10 @@ public sealed record Par2FileResult(
     int? BlocksTotal = null,
     string? Detail = null);
 
+/// <summary>An extra file the engine found to be a perfect copy of a member under another name ("File: "x" - is a
+/// match for "y"."). Both names as printed, with '/' separators, relative to the set's base path.</summary>
+public sealed record Par2Match(string FoundName, string TargetName);
+
 /// <summary>Progress reported while the engine runs, e.g. ("Scanning", 42.5).</summary>
 public readonly record struct Par2Progress(string Phase, double Percent);
 
@@ -39,6 +43,18 @@ public sealed class Par2RunResult
 {
     public required Par2ExitCode ExitCode { get; init; }
     public required IReadOnlyList<Par2FileResult> Files { get; init; }
+
+    /// <summary>Extra files that are a member under another name (a rename).</summary>
+    public IReadOnlyList<Par2Match> Matches { get; init; } = [];
+
+    /// <summary>
+    /// Every block is there and the only problem is members under another name: the engine says "repair is
+    /// required" (exit 1), but the data is intact; a rename-only repair (-O) would just rename the files back.
+    /// </summary>
+    public bool OnlyRenamed =>
+        ExitCode == Par2ExitCode.RepairPossible && Matches.Count > 0
+        && DataBlocksTotal is { } t && DataBlocksAvailable == t
+        && Problems.All(p => p.Status == Par2FileStatus.Missing && Matches.Any(m => m.TargetName == p.Name));
 
     public int? DataBlocksAvailable { get; init; }
     public int? DataBlocksTotal { get; init; }

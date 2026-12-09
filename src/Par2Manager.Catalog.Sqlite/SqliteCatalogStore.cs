@@ -21,8 +21,19 @@ public sealed class SqliteCatalogStore : ICatalogStore
     /// directly keeps the bundled SQLite in a trimmed build.</summary>
     static SqliteCatalogStore() => SQLitePCL.Batteries_V2.Init();
 
-    /// <summary>2: verify.kind (full verify or checked at creation).</summary>
-    public const int SchemaVersion = 2;
+    /// <summary>2: verify.kind (full verify or checked at creation). 3: renamed_file (renames par2 confirmed).</summary>
+    public const int SchemaVersion = 3;
+
+    private const string RenamedFileTable = """
+        CREATE TABLE IF NOT EXISTS renamed_file (
+            set_id    TEXT NOT NULL,
+            file_id   TEXT NOT NULL,
+            rel_path  TEXT NOT NULL,
+            size      INTEGER NOT NULL,
+            mtime_utc TEXT NOT NULL,
+            PRIMARY KEY (set_id, file_id)
+        );
+        """;
 
     private readonly SqliteConnection _db;
 
@@ -131,14 +142,16 @@ public sealed class SqliteCatalogStore : ICatalogStore
                 );
                 CREATE INDEX ix_verify_set ON verify(set_id, finished_utc);
                 """, tx);
+            Exec(_db, RenamedFileTable, tx);
             Exec(_db, $"INSERT INTO meta(key, value) VALUES ('schema_version', '{SchemaVersion}');", tx);
             tx.Commit();
         }
-        else if (version == "1")
+        else if (version is "1" or "2")
         {
-            // Version 1 had no kind: every record was a full verify.
             using var tx = _db.BeginTransaction();
-            Exec(_db, "ALTER TABLE verify ADD COLUMN kind TEXT NOT NULL DEFAULT 'Full';", tx);
+            // Version 1 had no kind: every record was a full verify.
+            if (version == "1") Exec(_db, "ALTER TABLE verify ADD COLUMN kind TEXT NOT NULL DEFAULT 'Full';", tx);
+            Exec(_db, RenamedFileTable, tx);
             Exec(_db, $"UPDATE meta SET value = '{SchemaVersion}' WHERE key = 'schema_version';", tx);
             tx.Commit();
         }
@@ -276,6 +289,42 @@ public sealed class SqliteCatalogStore : ICatalogStore
         using var cmd = Command(null, "SELECT * FROM verify WHERE set_id = $id ORDER BY finished_utc, id;");
         Set(cmd, "$id", setId.ToString());
         return ReadVerifies(cmd);
+    }
+
+    public IReadOnlyList<ConfirmedRename> Renames()
+    {
+        lock (_gate)
+        {
+            using var cmd = Command(null, "SELECT set_id, file_id, rel_path, size, mtime_utc FROM renamed_file ORDER BY rel_path;");
+            var list = new List<ConfirmedRename>();
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+                list.Add(new ConfirmedRename(
+                    Par2Id.FromBytes(Convert.FromHexString(r.GetString(0))),
+                    Par2Id.FromBytes(Convert.FromHexString(r.GetString(1))),
+                    r.GetString(2), r.GetInt64(3), ParseUtc(r.GetString(4))));
+            return list;
+        }
+    }
+
+    public void ReplaceRenames(IReadOnlyList<ConfirmedRename> renames)
+    {
+        lock (_gate)
+        {
+            using var tx = _db.BeginTransaction();
+            Exec(_db, "DELETE FROM renamed_file;", tx);
+            using (var cmd = Command(tx, "INSERT OR REPLACE INTO renamed_file VALUES ($set, $file, $path, $size, $mtime);"))
+                foreach (var x in renames)
+                {
+                    Set(cmd, "$set", x.SetId.ToString());
+                    Set(cmd, "$file", x.FileId.ToString());
+                    Set(cmd, "$path", x.RelPath);
+                    Set(cmd, "$size", x.Size);
+                    Set(cmd, "$mtime", FormatUtc(x.LastWriteUtc));
+                    cmd.ExecuteNonQuery();
+                }
+            tx.Commit();
+        }
     }
 
     public void BackupTo(string path)

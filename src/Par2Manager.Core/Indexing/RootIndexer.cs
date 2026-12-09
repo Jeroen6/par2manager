@@ -16,6 +16,10 @@ public sealed class IndexOptions
     /// <summary>Path comparison for this root. Default: case-insensitive on Windows, sensitive elsewhere.</summary>
     public StringComparer PathComparer { get; init; } =
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    /// <summary>Renames par2 confirmed earlier (from the catalog). A member that is not under its own name is found
+    /// under the confirmed one, while that file keeps the recorded size and modification time.</summary>
+    public IReadOnlyCollection<ConfirmedRename> Renames { get; init; } = [];
 }
 
 /// <summary>
@@ -108,7 +112,7 @@ public static class RootIndexer
         var keptIds = new HashSet<Par2Id>(kept.Select(k => k.RecoverySetId));
         sets.AddRange(kept);
         foreach (var (id, members) in groups)
-            if (!keptIds.Contains(id)) sets.Add(BuildSet(id, members, files, options.PathComparer));
+            if (!keptIds.Contains(id)) sets.Add(BuildSet(id, members, files, options.PathComparer, options.Renames));
         sets.Sort((a, b) => options.PathComparer.Compare(a.Par2Files[0], b.Par2Files[0]));
 
         var coverage = new Dictionary<string, List<ParSet>>(options.PathComparer);
@@ -171,7 +175,8 @@ public static class RootIndexer
         Par2Id id,
         List<(FsFile File, Par2FileContents Contents)> parts,
         Dictionary<string, FsFile> files,
-        StringComparer cmp)
+        StringComparer cmp,
+        IReadOnlyCollection<ConfirmedRename> renames)
     {
         // The index file is the smallest; volumes follow by name.
         parts.Sort((a, b) =>
@@ -210,7 +215,14 @@ public static class RootIndexer
             var d = described[i];
             var (name, fallback) = names[i];
             string? rel = Resolve(basePath, name);
+            string? renamedFrom = null;
             MemberStatus status;
+            if ((rel is null || !files.ContainsKey(rel)) && ConfirmedName(id, d, renames, files) is { } current)
+            {
+                // Not under its own name, but under one par2 confirmed, unchanged since.
+                renamedFrom = rel ?? name;
+                rel = current;
+            }
             if (rel is null || !files.TryGetValue(rel, out var f)) { status = MemberStatus.Missing; rel = null; }
             else
             {
@@ -219,7 +231,7 @@ public static class RootIndexer
                     : f.LastWriteUtc > created ? MemberStatus.ModifiedAfterSet
                     : MemberStatus.Covered;
             }
-            members.Add(new SetMember(d.FileId, name, fallback, d.Length, rel, status));
+            members.Add(new SetMember(d.FileId, name, fallback, d.Length, rel, status, renamedFrom));
         }
 
         var strategy = members.Count == 0 ? SetStrategy.Unknown
@@ -243,6 +255,19 @@ public static class RootIndexer
             DamagedPackets = damaged,
             HasMainPacket = main is not null,
         };
+    }
+
+    /// <summary>The current name of a member par2 confirmed under another name, when that file is still there with
+    /// the size and modification time it had then (and the member's length); otherwise null.</summary>
+    private static string? ConfirmedName(Par2Id setId, FileDescriptionPacket d, IReadOnlyCollection<ConfirmedRename> renames,
+        Dictionary<string, FsFile> files)
+    {
+        if (renames.Count == 0) return null;
+        foreach (var r in renames)
+            if (r.SetId == setId && r.FileId == d.FileId && r.Size == d.Length
+                && files.TryGetValue(r.RelPath, out var f) && f.Size == r.Size && f.LastWriteUtc == r.LastWriteUtc)
+                return f.RelPath;
+        return null;
     }
 
     /// <summary>

@@ -33,6 +33,8 @@ button opens the `licenses/` folder with the longer upstream notice files.
   path); a double-click opens the root in the file manager.
 - **Tree:** columns *Name*, *Made*, *Checked*. Each row: expand arrow (folders), health icon, name (folders bold,
   files in monospace), made date, last-checked date. Clicking a row selects it; the arrow expands or collapses.
+  A file that its set knows under another name gets a small grey *renamed* badge after its name (tooltip
+  "was: <original>"); the folder that holds such a set gets the same badge. Grey, because the data is intact.
 - **Context menu** on a tree row (right-click selects the row first): *Verify*, *Repair…*, *Create parity…*,
   *Expand all below*, *Collapse all below*, *Show in file manager*, *Copy path*, *Re-index*. Items that do not apply
   to the node are disabled, not hidden.

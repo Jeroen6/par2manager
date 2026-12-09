@@ -103,13 +103,15 @@ internal static class Program
         {
             n++;
             var progress = new ConsoleProgress($"[{n}/{sets.Count}] {set.Par2Files[0]}");
-            var run = await service.VerifySetAsync(set, progress);
+            var run = await service.VerifySetAsync(set, progress, index: index);
             progress.Clear();
             var o = run.Record.Outcome;
             if (o == VerifyOutcome.Damaged) damaged++;
             if (o == VerifyOutcome.Failed) failed++;
             Console.WriteLine($"{(o == VerifyOutcome.Ok ? "✓" : "✗")} {set.Par2Files[0]}  {Describe(run)}");
-            foreach (var f in run.Engine.Problems)
+            foreach (var m in run.Engine.Matches)
+                Console.WriteLine($"    renamed  {m.FoundName} (was {m.TargetName})");
+            foreach (var f in run.Engine.Problems.Where(p => !run.Engine.Matches.Any(m => m.TargetName == p.Name)))
                 Console.WriteLine($"    {f.Status.ToString().ToLowerInvariant(),-8} {f.Name}{(f.BlocksTotal is { } t ? $" ({f.BlocksFound} of {t} blocks)" : "")}");
         }
         Console.WriteLine($"{sets.Count - damaged - failed} ok, {damaged} damaged, {failed} failed");
@@ -137,7 +139,7 @@ internal static class Program
         foreach (var set in sets)
         {
             var progress = new ConsoleProgress(set.Par2Files[0]);
-            var outcome = await service.RepairSetAsync(set, progress);
+            var outcome = await service.RepairSetAsync(set, progress, index: index);
             progress.Clear();
             if (outcome.Success)
             {

@@ -231,7 +231,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (Ready() is not { } engine) return Task.CompletedTask;
         var sets = VerifyService.SetsUnder(_index!, relPath);
-        foreach (var set in sets) _queue!.Verify(_catalog!, engine, set);
+        foreach (var set in sets) _queue!.Verify(_catalog!, engine, set, _index);
         Queued(sets.Count, "verify", "verifies");
         return Task.CompletedTask;
     }
@@ -243,11 +243,12 @@ public sealed partial class MainViewModel : ObservableObject
         var sets = RepairAssessor.DamagedSetsUnder(_index!, relPath, _catalog!.Store.LatestVerifies());
         if (sets.Count == 0) { Status = "Nothing known to be damaged here; verify first."; return; }
         if (ShowRepair is null) return;
-        var dialog = new RepairViewModel(_catalog, engine, sets);
+        var dialog = new RepairViewModel(_catalog, engine, sets, _index);
         var choice = await ShowRepair(dialog);
-        if (dialog.Checked) RebuildTree();
+        // The check may have confirmed renames: re-read the sets' folders so those files show under their new names.
+        if (dialog.Checked) await RefreshFolders(sets.SelectMany(ParityJobs.Folders).Distinct().ToList(), "the check");
         if (choice is null || choice.Sets.Count == 0) { Status = "Repair cancelled."; return; }
-        foreach (var set in choice.Sets) _queue!.Repair(_catalog, engine, set, choice.KeepOriginals);
+        foreach (var set in choice.Sets) _queue!.Repair(_catalog, engine, set, choice.KeepOriginals, _index);
         Queued(choice.Sets.Count, "repair", "repairs");
     }
 
@@ -305,7 +306,9 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (job.Kind == JobKind.Verify)
         {
-            RebuildTree();
+            // A verify that handed par2 possible renames re-reads the set's folders, so confirmed renames show.
+            if (job.Touches.Count > 0) _ = RefreshAfter(job);
+            else RebuildTree();
             return;
         }
         if (job.Touches.Count > 0) _ = RefreshAfter(job);
@@ -317,21 +320,24 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private async Task RefreshAfter(Job job)
+    private Task RefreshAfter(Job job) => RefreshFolders(job.Touches, job.Title);
+
+    /// <summary>Re-reads a few folders and redraws the tree (see <see cref="CatalogFolder.Refresh"/>).</summary>
+    private async Task RefreshFolders(IReadOnlyList<string> folders, string after)
     {
         await _refreshGate.WaitAsync();
         try
         {
             if (_catalog is not { } catalog || _index is not { } index) return;
             int generation = _indexGeneration;
-            var refreshed = await Task.Run(() => catalog.Refresh(index, job.Touches));
+            var refreshed = await Task.Run(() => catalog.Refresh(index, folders));
             if (generation != _indexGeneration || !ReferenceEquals(catalog, _catalog)) return; // a full index came first
             _index = refreshed;
             RebuildTree();
         }
         catch (Exception e)
         {
-            Status = $"Could not update the tree after {job.Title}: {e.Message}";
+            Status = $"Could not update the tree after {after}: {e.Message}";
         }
         finally
         {
