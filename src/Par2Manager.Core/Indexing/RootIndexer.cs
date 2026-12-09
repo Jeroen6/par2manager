@@ -30,12 +30,14 @@ public static class RootIndexer
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
 
-    public static RootIndex Index(string rootPath, IndexOptions? options = null)
+    /// <summary>Indexes the whole root. <paramref name="ct"/> stops the walk and the reading of par2 files with an
+    /// <see cref="OperationCanceledException"/>; a large root on a network share can take minutes.</summary>
+    public static RootIndex Index(string rootPath, IndexOptions? options = null, CancellationToken ct = default)
     {
         options ??= new IndexOptions();
         var sw = Stopwatch.StartNew();
         rootPath = Path.GetFullPath(rootPath);
-        return Assemble(rootPath, Walk(rootPath, options), [], [], options, sw);
+        return Assemble(rootPath, Walk(rootPath, options, ct), [], [], options, sw, ct: ct);
     }
 
     /// <summary>
@@ -73,7 +75,8 @@ public static class RootIndexer
     /// <summary>Builds the index from a file list. Sets in <paramref name="kept"/> are reused; the par2 files in
     /// <paramref name="skipPar2"/> are not read (they belong to a kept set, or are known to be unreadable).</summary>
     private static RootIndex Assemble(string rootPath, IEnumerable<FsFile> all, IReadOnlyList<ParSet> kept,
-        IReadOnlyCollection<string> skipPar2, IndexOptions options, Stopwatch sw, IReadOnlyList<string>? knownUnreadable = null)
+        IReadOnlyCollection<string> skipPar2, IndexOptions options, Stopwatch sw, IReadOnlyList<string>? knownUnreadable = null,
+        CancellationToken ct = default)
     {
         var skip = new HashSet<string>(skipPar2, options.PathComparer);
         var files = new Dictionary<string, FsFile>(options.PathComparer);
@@ -95,6 +98,7 @@ public static class RootIndexer
         var unreadable = new List<string>(knownUnreadable ?? []);
         foreach (var p in par2)
         {
+            ct.ThrowIfCancellationRequested();
             Par2FileContents contents;
             try { contents = Par2FileReader.Read(Path.Combine(rootPath, p.RelPath)); }
             catch (IOException) { unreadable.Add(p.RelPath); continue; }
@@ -323,7 +327,7 @@ public static class RootIndexer
         return (name.Replace('\\', '/'), fallback);
     }
 
-    private static List<FsFile> Walk(string root, IndexOptions options)
+    private static List<FsFile> Walk(string root, IndexOptions options, CancellationToken ct)
     {
         var skip = new HashSet<string>(options.SkipDirectories, StringComparer.OrdinalIgnoreCase);
         var enumOptions = new EnumerationOptions
@@ -341,7 +345,13 @@ public static class RootIndexer
             ShouldIncludePredicate = (ref FileSystemEntry entry) => !entry.IsDirectory,
             ShouldRecursePredicate = (ref FileSystemEntry entry) => !skip.Contains(entry.FileName.ToString()),
         };
-        return e.ToList();
+        var files = new List<FsFile>();
+        foreach (var f in e)
+        {
+            ct.ThrowIfCancellationRequested();
+            files.Add(f);
+        }
+        return files;
     }
 
     /// <summary>The files directly in one folder (not its subfolders); none when it is gone or skipped.</summary>

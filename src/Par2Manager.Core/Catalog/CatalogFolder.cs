@@ -164,11 +164,12 @@ public sealed class CatalogFolder : IDisposable
     }
 
     /// <summary>Indexes the root, saves the result in the catalog and logs it. Stored renames that no longer apply
-    /// (the file changed, moved again, or has its own name back) are dropped.</summary>
-    public RootIndex Index()
+    /// (the file changed, moved again, or has its own name back) are dropped. A cancelled index saves nothing.</summary>
+    public RootIndex Index(CancellationToken ct = default)
     {
         var renames = Store.Renames();
-        var index = RootIndexer.Index(RootPath, Options(renames));
+        var index = RootIndexer.Index(RootPath, Options(renames), ct);
+        ct.ThrowIfCancellationRequested();
         var applied = index.Sets
             .SelectMany(s => s.Members.Where(m => m.RenamedFrom is not null).Select(m => (s.RecoverySetId, m.FileId)))
             .ToHashSet();

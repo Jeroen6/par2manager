@@ -52,7 +52,8 @@ button opens the `licenses/` folder with the longer upstream notice files.
   to the node are disabled, not hidden.
 - **Legend** under the tree with the seven icons.
 - **Status bar:** progress, medium (*Stored on*), *Parallel verifies* (Auto, 1–8). While verifying: "Verifying 12
-  set(s), 2 at a time: 5 done, 2 running".
+  set(s), 2 at a time: 5 done, 2 running". *Cancel* stops an index at once (between files); the tree keeps the
+  last finished index and the catalog saves nothing.
 - **Detail pane** (right), for the selected node:
   - kind (folder or file) and full path
   - health badge and a one-line summary ("IMG_2041.CR3 has 3 bad blocks; 201 recovery blocks available")

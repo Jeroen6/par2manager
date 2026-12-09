@@ -181,7 +181,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (_catalog is null) return;
         Status = $"Indexing {_catalog.RootPath}";
-        _index = await Task.Run(_catalog.Index, ct);
+        var catalog = _catalog;
+        _index = await Task.Run(() => catalog.Index(ct), ct);
         _indexGeneration++;
         RebuildTree();
         Status = $"Indexed {_index.Files.Count:N0} files and {_index.Sets.Count:N0} sets in {_index.Duration.TotalSeconds:0.0} s";
