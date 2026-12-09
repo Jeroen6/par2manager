@@ -49,6 +49,10 @@ public sealed partial class NodeViewModel : ObservableObject
     /// <summary>Some file here has no parity.</summary>
     public required bool CanCreate { get; init; }
 
+    /// <summary>Tooltip of the grey "renamed" badge; null shows no badge (decision 51).</summary>
+    public string? RenameTip { get; init; }
+    public bool HasRenameBadge => RenameTip is not null;
+
     public string KindLabel => IsFolder ? "Folder" : "File";
     public string ActionLabel => Action switch
     {
@@ -96,6 +100,7 @@ public sealed partial class NodeViewModel : ObservableObject
             CanVerify = f.CoveredCount > 0 || f.MissingCount > 0,
             CanRepair = f.DamagedCount > 0 || f.MissingCount > 0,
             CanCreate = f.NoParityCount > 0,
+            RenameTip = f.HasRenamedSet ? "A set stored here finds some of its files under another name" : null,
         };
         foreach (var child in f.Folders.Values.Where(c => c.HasData))
             vm.Children.Add(Folder(child, index, ctx));
@@ -133,6 +138,7 @@ public sealed partial class NodeViewModel : ObservableObject
             CanVerify = set is not null,
             CanRepair = f.Health is Core.Indexing.Health.Damaged or Core.Indexing.Health.Gone,
             CanCreate = f.Health == Core.Indexing.Health.NoParity,
+            RenameTip = f.RenamedFrom is null ? null : $"was: {RootIndexer.FileName(f.RenamedFrom)}",
         };
     }
 
@@ -144,6 +150,14 @@ public sealed partial class NodeViewModel : ObservableObject
     };
 
     private static string FolderSummary(FolderNode f, int uncovered, HealthContext ctx)
+    {
+        var text = FolderHealthSummary(f, uncovered, ctx);
+        if (f.RenamedCount > 0)
+            text += $" {f.RenamedCount:N0} file{(f.RenamedCount == 1 ? " is" : "s are")} under another name than in {(f.RenamedCount == 1 ? "its" : "their")} set; a repair gives the names back.";
+        return text;
+    }
+
+    private static string FolderHealthSummary(FolderNode f, int uncovered, HealthContext ctx)
     {
         if (!f.HasData) return "Holds only parity files.";
         var parts = new List<string>();
@@ -159,6 +173,14 @@ public sealed partial class NodeViewModel : ObservableObject
     }
 
     private static string FileSummary(FileNode f, ParSet? set, VerifyRecord? v, HealthContext ctx)
+    {
+        var text = FileHealthSummary(f, set, v, ctx);
+        if (f.RenamedFrom is not null)
+            text += $" Its set knows it as {f.RenamedFrom}; a repair gives that name back.";
+        return text;
+    }
+
+    private static string FileHealthSummary(FileNode f, ParSet? set, VerifyRecord? v, HealthContext ctx)
     {
         if (!f.OnDisk) return $"Named by {RootIndexer.FileName(set!.Par2Files[0])} but not on disk. Repair restores it if enough recovery blocks remain.";
         return f.Health switch

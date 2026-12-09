@@ -45,6 +45,12 @@ public interface ICatalogStore : IDisposable
 
     IReadOnlyList<VerifyRecord> VerifyHistory(Par2Id setId);
 
+    /// <summary>Renames par2 confirmed (doc/spec.md, Renamed files). Rebuildable: the next verify confirms them again.</summary>
+    IReadOnlyList<ConfirmedRename> Renames();
+
+    /// <summary>Replaces every stored rename with <paramref name="renames"/>.</summary>
+    void ReplaceRenames(IReadOnlyList<ConfirmedRename> renames);
+
     /// <summary>Copies the database to <paramref name="path"/> (used for catalog.db.bak).</summary>
     void BackupTo(string path);
 }
@@ -104,6 +110,12 @@ public sealed class InMemoryCatalogStore : ICatalogStore
     {
         lock (_gate) return _verifies.Where(v => v.SetId == setId).OrderBy(v => v.FinishedUtc).ToList();
     }
+
+    private IReadOnlyList<ConfirmedRename> _renames = [];
+
+    public IReadOnlyList<ConfirmedRename> Renames() { lock (_gate) return _renames; }
+
+    public void ReplaceRenames(IReadOnlyList<ConfirmedRename> renames) { lock (_gate) _renames = [.. renames]; }
 
     public void BackupTo(string path) { }
 

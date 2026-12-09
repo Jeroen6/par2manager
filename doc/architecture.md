@@ -56,7 +56,8 @@ recovery set ID, resolves names against the best base folder and classifies the 
 takes the root lock (`RootLock`, `RootInUseException` when another instance holds it; spec.md, *Several instances*),
 loads or creates `root.json`, reads `events.jsonl`, and opens the store through `ICatalogStoreFactory`, recovering
 from the backup or the log when needed. `Index()` saves a fresh index and logs it; `RecordVerify()` writes to the store
-and the log; disposing a healthy session refreshes `catalog.db.bak`.
+and the log; `RecordRenames()` stores the renames par2 confirmed (see `RenameCandidates`) and `Index()` passes them
+to the indexer, dropping those whose file changed; disposing a healthy session refreshes `catalog.db.bak`.
 
 `ICatalogStore` has an in-memory implementation (tests, and builds without NuGet via `-p:NoSqlite=true`) and the
 SQLite implementation.

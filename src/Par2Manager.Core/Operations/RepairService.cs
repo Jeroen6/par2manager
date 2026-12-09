@@ -6,8 +6,12 @@ namespace Par2Manager.Core.Operations;
 
 /// <param name="Repaired">Files that were damaged or missing and are now correct, relative to the root.</param>
 /// <param name="KeptOriginals">Damaged originals kept next to the repaired files, relative to the root.</param>
-public sealed record RepairOutcome(SetRunResult Run, IReadOnlyList<string> Repaired, IReadOnlyList<string> KeptOriginals)
+/// <param name="RenamedBack">Members that were under another name and have their own name again, relative to the root.</param>
+public sealed record RepairOutcome(SetRunResult Run, IReadOnlyList<string> Repaired, IReadOnlyList<string> KeptOriginals,
+    IReadOnlyList<string>? RenamedBack = null)
 {
+    public IReadOnlyList<string> Renamed => RenamedBack ?? [];
+
     public bool Success => Run.Record.Outcome == VerifyOutcome.Ok;
 }
 
@@ -20,9 +24,13 @@ public sealed class RepairService(CatalogFolder catalog, Par2Engine engine)
 {
     /// <param name="keepOriginals">Keep each damaged original as "&lt;name&gt;.damaged" (default). When false, the
     /// engine's backup is deleted, but only after the repair completed and verified.</param>
+    /// <param name="index">The index the set comes from. With it, files that may be members under another name are
+    /// passed to par2 with -O (<see cref="RenameCandidates"/>): a perfect match gets its member's name back instead
+    /// of the member being rebuilt from recovery data.</param>
     public async Task<RepairOutcome> RepairSetAsync(ParSet set, IProgress<Par2Progress>? progress = null, CancellationToken ct = default,
-        bool keepOriginals = true)
+        bool keepOriginals = true, RootIndex? index = null)
     {
+        var extra = index is null ? [] : RenameCandidates.For(index, set);
         string baseAbs = Abs(set.BasePath);
         var targets = set.Members
             .Select(m => RootIndexer.Resolve(set.BasePath, m.Name))
@@ -34,7 +42,7 @@ public sealed class RepairService(CatalogFolder catalog, Par2Engine engine)
         var before = targets.ToDictionary(t => t, t => Backups(Abs(t)).ToHashSet(StringComparer.Ordinal), StringComparer.Ordinal);
 
         var started = DateTime.UtcNow;
-        var result = await engine.RepairAsync(Abs(set.Par2Files[0]), baseAbs, null, progress, ct);
+        var result = await engine.RepairAsync(Abs(set.Par2Files[0]), baseAbs, null, progress, ct, extra.Select(Abs).ToList());
         var record = VerifyService.ToRecord(set, result, started, DateTime.UtcNow);
 
         var kept = new List<string>();
@@ -57,11 +65,14 @@ public sealed class RepairService(CatalogFolder catalog, Par2Engine engine)
                 if (File.Exists(abs) && result.RepairComplete) File.SetLastWriteTimeUtc(abs, originalTime);
             }
         }
+        var renamedBack = new List<string>();
         if (result.RepairComplete)
         {
-            // A repair verifies the result itself; every member is correct now.
+            // A repair verifies the result itself; every member is correct now, under its own name.
             repaired.AddRange(VerifyService.ToRecord(set, VerifyFirstPass(result), started, started).DamagedFiles);
+            renamedBack.AddRange(result.Matches.Select(m => RootIndexer.Resolve(set.BasePath, m.TargetName) ?? m.TargetName).Distinct());
             record = record with { Outcome = VerifyOutcome.Ok, DamagedFiles = [] };
+            catalog.ForgetRenames(set.RecoverySetId);
         }
 
         catalog.Store.RecordVerify(record);
@@ -75,11 +86,12 @@ public sealed class RepairService(CatalogFolder catalog, Par2Engine engine)
             DamagedBlocks = record.DamagedBlocks,
             RecoveryBlocksAvailable = record.RecoveryBlocksAvailable,
             Detail = result.RepairComplete
-                ? string.Join('\n', repaired.Select(r => "repaired " + r).Concat(kept.Select(k => "kept " + k)))
+                ? string.Join('\n', repaired.Select(r => "repaired " + r).Concat(kept.Select(k => "kept " + k))
+                    .Concat(renamedBack.Select(r => "renamed back " + r)))
                 : $"repair failed: exit {(int)result.ExitCode} ({result.ExitCode})",
         });
         catalog.Log.Append(CatalogEvents.ToEvent(record, set.Par2Files[0]));
-        return new RepairOutcome(new SetRunResult(set, record, result), repaired, kept);
+        return new RepairOutcome(new SetRunResult(set, record, result), repaired, kept, renamedBack);
     }
 
     /// <summary>The verdicts from before the repair: the first verdict printed per file.</summary>

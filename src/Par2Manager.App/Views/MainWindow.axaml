@@ -176,8 +176,16 @@
             <TreeDataTemplate x:DataType="vm:NodeViewModel" ItemsSource="{Binding Children}">
               <Grid ColumnDefinitions="Auto,*,110,110" Margin="0,1">
                 <c:HealthIcon Grid.Column="0" Health="{Binding Health}" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="{Binding Weight}" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" Margin="0,0,12,0" />
+                <Grid Grid.Column="1" ColumnDefinitions="*,Auto" HorizontalAlignment="Left" Margin="0,0,12,0">
+                  <TextBlock Text="{Binding Name}" FontWeight="{Binding Weight}" VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                  <!-- Grey, not a warning: the data is intact under another name (decision 51). -->
+                  <Border Grid.Column="1" IsVisible="{Binding HasRenameBadge}" ToolTip.Tip="{Binding RenameTip}"
+                          Background="{DynamicResource TagBg}" CornerRadius="3" Padding="5,0" Margin="6,0,0,0"
+                          VerticalAlignment="Center">
+                    <TextBlock Text="renamed" FontSize="11" Foreground="{DynamicResource InkSubtle}" />
+                  </Border>
+                </Grid>
                 <TextBlock Grid.Column="2" Text="{Binding Made}" FontSize="12.5" Foreground="{DynamicResource InkSubtle}"
                            HorizontalAlignment="Right" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="3" Text="{Binding Checked}" FontSize="12.5" Foreground="{DynamicResource InkSubtle}"

@@ -35,7 +35,7 @@ Debian. It is mostly a cache: everything except the verify history can be rebuil
 E:\
 ├─ .par2manager\
 │  ├─ root.json        root ID, format version, media type, thresholds, redundancy, verify interval
-│  ├─ catalog.db       SQLite: sets, covered files, scanned files, verify history
+│  ├─ catalog.db       SQLite: sets, covered files, scanned files, verify history, confirmed renames
 │  ├─ catalog.db.bak   copy refreshed when a session closes with a healthy catalog
 │  └─ events.jsonl     append-only log: indexed, created, verified, repaired
 ├─ Photos\
@@ -49,6 +49,7 @@ E:\
 | `set_file` | per covered file: par2 file ID, name, length, resolved path, status | yes |
 | `fs_file` | per scanned file: path, size, mtime, excluded | yes, by rescanning |
 | `verify` | per set and run: start, end, outcome, damaged blocks, recovery blocks available, damaged files | **no**: history |
+| `renamed_file` | per set member that par2 found under another name: current path, size, mtime | yes, by verifying |
 
 - Paths are stored relative to the root with `/` separators, so `E:\` on Windows and `/media/user/archive` on
   Debian are the same root, identified by the root ID (GUID) in `root.json`.
@@ -330,6 +331,24 @@ starts. Always rounded and marked as an estimate ("about 25 min left", "about 3 
   logged.
 - A missing file restored by repair is newer than its set; it still counts as intact because an OK verify checked it
   afterwards (a modification time newer than the set only makes a file *changed* when no OK verify followed it).
+
+### Renamed files
+
+A set names its files, so a renamed file looks gone. par2 finds it again when it is given the file as an extra
+argument; Par2 Manager never guesses which file it is (episode names may differ by a few characters).
+
+- **Candidates.** When a set has a member gone from disk, every unprotected file of exactly that member's size in
+  the set's folders (the members' folders, the base path and the par2 file's folder) is passed to par2 on verify and
+  repair. Candidates are worked out each time and never stored.
+- **Confirmed renames** are the files par2 reports as `is a match for`. Only those are stored in the catalog (set,
+  file id, current path, size and modification time). Later verifies pass the stored path at once. The indexer
+  uses a stored path only while its size and modification time are unchanged; otherwise the rename is dropped and
+  the member is gone again.
+- **Health.** A file that is intact under another name counts as intact: a verify that only finds renames is OK,
+  not damage. The tree shows a grey *renamed* badge after the file name (tooltip "was: <original>") and on the
+  folder that holds the set.
+- **Repair** passes the same files with `-O`, so par2 only uses files that match in full, and renames them back to
+  the name in the set. Then the stored renames of that set are dropped.
 
 ## Open questions
 

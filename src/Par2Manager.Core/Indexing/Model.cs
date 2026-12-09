@@ -29,13 +29,24 @@ public enum MemberStatus
     ModifiedAfterSet,
 }
 
+/// <param name="RenamedFrom">The path the set names (relative to the root) when the file sits under another name,
+/// found through a confirmed rename (<see cref="ConfirmedRename"/>); <see cref="ResolvedRelPath"/> is the current
+/// name then. Null for a file under its own name.</param>
 public sealed record SetMember(
     Par2Id FileId,
     string Name,
     bool NameDecodedWithFallback,
     long Length,
     string? ResolvedRelPath,
-    MemberStatus Status);
+    MemberStatus Status,
+    string? RenamedFrom = null);
+
+/// <summary>
+/// A member of a set found under another name: par2 confirmed that <see cref="RelPath"/> is a perfect match for the
+/// member <see cref="FileId"/> ("is a match for"). Kept while the file keeps the size and modification time it had
+/// when confirmed; guesses (same-size candidates) are never stored.
+/// </summary>
+public sealed record ConfirmedRename(Par2Id SetId, Par2Id FileId, string RelPath, long Size, DateTime LastWriteUtc);
 
 public sealed class ParSet
 {

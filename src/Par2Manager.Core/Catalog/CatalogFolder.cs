@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
+using Par2Manager.Core.Engine;
 using Par2Manager.Core.Indexing;
+using Par2Manager.Core.Par2;
 
 namespace Par2Manager.Core.Catalog;
 
@@ -161,10 +163,22 @@ public sealed class CatalogFolder : IDisposable
                 File.Move(db + suffix, $"{db}.corrupt-{stamp}{suffix}", overwrite: true);
     }
 
-    /// <summary>Indexes the root, saves the result in the catalog and logs it.</summary>
+    /// <summary>Indexes the root, saves the result in the catalog and logs it. Stored renames that no longer apply
+    /// (the file changed, moved again, or has its own name back) are dropped.</summary>
     public RootIndex Index()
     {
-        var index = RootIndexer.Index(RootPath, new IndexOptions { ExcludedFileNames = Config.ExcludedNames });
+        var renames = Store.Renames();
+        var index = RootIndexer.Index(RootPath, Options(renames));
+        var applied = index.Sets
+            .SelectMany(s => s.Members.Where(m => m.RenamedFrom is not null).Select(m => (s.RecoverySetId, m.FileId)))
+            .ToHashSet();
+        lock (_renameGate)
+        {
+            // A verify may have stored renames while the index ran; only those the index saw and could not apply go.
+            var current = Store.Renames();
+            var keep = current.Where(r => applied.Contains((r.SetId, r.FileId)) || !renames.Contains(r)).ToList();
+            if (keep.Count != current.Count) Store.ReplaceRenames(keep);
+        }
         var now = DateTime.UtcNow;
         Store.SaveIndex(index, now);
         Log.Append(new CatalogEvent
@@ -180,9 +194,61 @@ public sealed class CatalogFolder : IDisposable
     /// result. Not logged: the full index that follows the queue is.</summary>
     public RootIndex Refresh(RootIndex index, IEnumerable<string> folders)
     {
-        var refreshed = RootIndexer.Refresh(index, folders, new IndexOptions { ExcludedFileNames = Config.ExcludedNames });
+        var refreshed = RootIndexer.Refresh(index, folders, Options(Store.Renames()));
         Store.SaveIndex(refreshed, DateTime.UtcNow);
         return refreshed;
+    }
+
+    private IndexOptions Options(IReadOnlyCollection<ConfirmedRename> renames) =>
+        new() { ExcludedFileNames = Config.ExcludedNames, Renames = renames };
+
+    /// <summary>Renames of one set are read, changed and written back as a whole; parallel verifies take turns.</summary>
+    private readonly Lock _renameGate = new();
+
+    /// <summary>
+    /// Stores what a verify of <paramref name="set"/> found about renames: every member par2 matched in one of the
+    /// <paramref name="extraFiles"/> ("is a match for"), with the file's size and modification time now. Replaces
+    /// what was stored for the set, so a file that no longer matches is forgotten.
+    /// </summary>
+    public void RecordRenames(ParSet set, Par2RunResult result, IReadOnlyList<string> extraFiles)
+    {
+        var found = new List<ConfirmedRename>();
+        foreach (var m in result.Matches)
+        {
+            var member = set.Members.FirstOrDefault(x => x.Name == m.TargetName)
+                ?? set.Members.FirstOrDefault(x => string.Equals(RootIndexer.Resolve(set.BasePath, x.Name),
+                    RootIndexer.Resolve(set.BasePath, m.TargetName), StringComparison.OrdinalIgnoreCase));
+            var rel = ExtraFile(set, m.FoundName, extraFiles);
+            if (member is null || rel is null) continue;
+            var info = new FileInfo(Path.Combine(RootPath, rel.Replace('/', Path.DirectorySeparatorChar)));
+            if (!info.Exists || info.Length != member.Length) continue;
+            found.Add(new ConfirmedRename(set.RecoverySetId, member.FileId, rel, info.Length, info.LastWriteTimeUtc));
+        }
+        lock (_renameGate)
+        {
+            var all = Store.Renames();
+            if (found.Count == 0 && all.All(r => r.SetId != set.RecoverySetId)) return;
+            Store.ReplaceRenames([.. all.Where(r => r.SetId != set.RecoverySetId), .. found]);
+        }
+    }
+
+    /// <summary>The set's members all have their own names again (after a repair).</summary>
+    public void ForgetRenames(Par2Id setId)
+    {
+        lock (_renameGate)
+        {
+            var all = Store.Renames();
+            if (all.Any(r => r.SetId == setId)) Store.ReplaceRenames([.. all.Where(r => r.SetId != setId)]);
+        }
+    }
+
+    /// <summary>Which of the files handed to par2 it means by <paramref name="engineName"/>: the engine prints names
+    /// relative to the set's base path.</summary>
+    private static string? ExtraFile(ParSet set, string engineName, IReadOnlyList<string> extraFiles)
+    {
+        var resolved = RootIndexer.Resolve(set.BasePath, engineName);
+        return extraFiles.FirstOrDefault(e => string.Equals(e, resolved, StringComparison.OrdinalIgnoreCase))
+            ?? extraFiles.SingleOrDefault(e => engineName.EndsWith(RootIndexer.FileName(e), StringComparison.OrdinalIgnoreCase));
     }
 
     public void RecordVerify(VerifyRecord record, string? par2File)

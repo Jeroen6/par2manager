@@ -224,6 +224,8 @@ public sealed class CatalogTests
             public void RecordVerify(VerifyRecord record) => _inner.RecordVerify(record);
             public IReadOnlyDictionary<Par2Id, VerifyRecord> LatestVerifies() => _inner.LatestVerifies();
             public IReadOnlyList<VerifyRecord> VerifyHistory(Par2Id setId) => _inner.VerifyHistory(setId);
+            public IReadOnlyList<Core.Indexing.ConfirmedRename> Renames() => _inner.Renames();
+            public void ReplaceRenames(IReadOnlyList<Core.Indexing.ConfirmedRename> renames) => _inner.ReplaceRenames(renames);
             public void BackupTo(string path) => File.WriteAllText(path, "ok");
             public void Dispose() { }
         }
