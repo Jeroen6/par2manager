@@ -26,6 +26,18 @@ button opens the `licenses/` folder with the longer upstream notice files.
 - **Status first, actions second**: the detail pane offers the one action that fits the selected node.
 - **Never destructive by default**: no source file is overwritten without a verified replacement and a kept original.
 
+## Start
+
+- A root given on the command line opens at once.
+- Otherwise, when the last root is available: "*Continue with E:\?* It was open when Par2 Manager last closed."
+  with *Not now*, *Open another…* and *Continue* (the default). The last root is never opened unasked: another
+  instance may be working in it, or the user wants another disk. A last root that is not available (USB disk
+  unplugged) is named in the status bar instead.
+- A root open in another instance or on another computer (see spec.md, *Several instances*): "*E:\ is already
+  open in Par2 Manager on DESKTOP (since 20:10). Close it there first…*", with *Cancel* (the default) and *Open
+  anyway*, for a lock a network share keeps after a computer dropped off. Opened anyway, the status bar says so in
+  red.
+
 ## Main window: tree view
 
 - **Header:** app icon and name, *Open root…*, the root name (`ARCHIVE-2TB  (E:\)`), *Settings*, *Re-index*,

@@ -138,6 +138,8 @@ Without NuGet access, `dotnet build src/Par2Manager.Cli -p:NoSqlite=true` builds
 | `catalog.db` | SQLite: sets, covered files, scanned files, verify history (WAL locally, DELETE + exclusive lock on network) |
 | `catalog.db.bak` | refreshed when a session closes with a healthy catalog |
 | `events.jsonl` | append-only log; verify history is replayed from it when the catalog is lost or damaged |
+| `lock` | held open while the root is open, so a second instance or computer cannot work in it; empty |
+| `lock.info` | who holds the lock (computer, process, since when), for the message the next instance shows |
 
 If the root is not writable, the catalog goes to local app data (`Par2Manager/roots/<hash>`).
 
@@ -162,6 +164,7 @@ Folders show the worst state below them (damaged > missing parity > dirty > inta
 - [x] Media detection: Windows (seek penalty), Linux (rotational), network
 - [x] Engine adapter, verify / repair / create services, auto planner, CLI
 - [x] Desktop app: tree with health, detail pane, verify / repair / create with plan preview
+- [x] Asks at start before continuing with the last root; a root lock keeps a second instance or computer out
 - [ ] Incremental re-index (cache parsed par2 files by size + mtime)
 - [ ] Repair screen with block map; scheduled verification; several roots
 - [ ] Deployment: Binaries, Windows installer, Linux AppImage, macOS DMG

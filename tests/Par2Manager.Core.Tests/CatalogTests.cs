@@ -77,6 +77,48 @@ public sealed class CatalogTests
     }
 
     [TestMethod]
+    public void Root_open_elsewhere_cannot_be_opened_again_until_closed()
+    {
+        var first = CatalogFolder.Open(_dir, new FakeFactory());
+        try
+        {
+            var e = Assert.ThrowsExactly<RootInUseException>(() => CatalogFolder.Open(_dir, new FakeFactory()));
+            Assert.IsNotNull(e.Owner);
+            Assert.AreEqual(Environment.MachineName, e.Owner.Machine);
+            Assert.AreEqual(Environment.ProcessId, e.Owner.ProcessId);
+            StringAssert.Contains(e.Message, "already open in another Par2 Manager on this computer");
+
+            // Open anyway: no lock taken, and closing it leaves the holder's lock and note alone.
+            using (var anyway = CatalogFolder.Open(_dir, new FakeFactory(), withoutLock: true))
+                Assert.IsTrue(anyway.IsUnlocked);
+            Assert.IsFalse(first.IsUnlocked);
+            Assert.IsTrue(File.Exists(Path.Combine(_dir, ".par2manager", RootLock.InfoFileName)));
+            Assert.ThrowsExactly<RootInUseException>(() => CatalogFolder.Open(_dir, new FakeFactory()));
+        }
+        finally
+        {
+            first.Dispose();
+        }
+        Assert.IsFalse(File.Exists(Path.Combine(_dir, ".par2manager", RootLock.InfoFileName)), "owner note removed on close");
+        using var again = CatalogFolder.Open(_dir, new FakeFactory());
+        Assert.AreEqual(CatalogOpenState.Opened, again.OpenState);
+    }
+
+    [TestMethod]
+    public void Lock_owner_note_round_trips()
+    {
+        var dir = Path.Combine(_dir, "lockdir");
+        Directory.CreateDirectory(dir);
+        using (RootLock.Acquire(dir, _dir))
+        {
+            var e = Assert.ThrowsExactly<RootInUseException>(() => RootLock.Acquire(dir, _dir));
+            Assert.AreEqual(_dir, e.RootPath);
+            Assert.IsTrue((DateTime.UtcNow - e.Owner!.SinceUtc).Duration() < TimeSpan.FromMinutes(1));
+        }
+        using (RootLock.Acquire(dir, _dir)) { } // released
+    }
+
+    [TestMethod]
     public void Config_keys_missing_from_the_file_keep_their_defaults()
     {
         // An older root.json, or one edited by hand, lacks keys: those keep their defaults, not 0 or null.

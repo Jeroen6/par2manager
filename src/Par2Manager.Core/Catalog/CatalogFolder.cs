@@ -39,9 +39,16 @@ public sealed class CatalogFolder : IDisposable
 
     private bool _healthy;
 
+    /// <summary>Held while the root is open: no other instance or computer works in it meanwhile.</summary>
+    private readonly RootLock? _lock;
+
+    /// <summary>Opened with *Open anyway*: this instance does not hold the root's lock.</summary>
+    public bool IsUnlocked => _lock is null;
+
     private CatalogFolder(string root, string dir, bool fallback, RootConfig config, ICatalogStore store,
-        EventLog log, CatalogOpenState state, int corruptLines)
+        EventLog log, CatalogOpenState state, int corruptLines, RootLock? rootLock)
     {
+        _lock = rootLock;
         RootPath = root;
         Directory = dir;
         IsFallbackLocation = fallback;
@@ -54,7 +61,11 @@ public sealed class CatalogFolder : IDisposable
     }
 
     /// <param name="fallbackBase">Where catalogs of read-only roots live; default: local app data/Par2Manager/roots.</param>
-    public static CatalogFolder Open(string rootPath, ICatalogStoreFactory factory, string? fallbackBase = null)
+    /// <param name="withoutLock">Open even when another instance holds the root (the user chose *Open anyway*, for
+    /// a lock that a network share keeps after the computer holding it dropped off). Nothing guards the root then.</param>
+    /// <exception cref="RootInUseException">Another instance holds the root and <paramref name="withoutLock"/> is false.</exception>
+    public static CatalogFolder Open(string rootPath, ICatalogStoreFactory factory, string? fallbackBase = null,
+        bool withoutLock = false)
     {
         rootPath = Path.GetFullPath(rootPath);
         string dir = Path.Combine(rootPath, FolderName);
@@ -67,21 +78,33 @@ public sealed class CatalogFolder : IDisposable
             fallback = true;
         }
 
-        var configPath = Path.Combine(dir, "root.json");
-        RootConfig config;
-        bool hadConfig = File.Exists(configPath);
-        config = hadConfig ? RootConfig.Load(configPath) : new RootConfig { Media = MediaDetector.Detect(rootPath) };
-        if (config.RootId == Guid.Empty || !hadConfig)
+        // Taken before anything is read or written; a second instance stops here (RootInUseException).
+        RootLock? rootLock;
+        try { rootLock = RootLock.Acquire(dir, rootPath); }
+        catch (RootInUseException) when (withoutLock) { rootLock = null; }
+        try
         {
-            config = config with { RootId = config.RootId == Guid.Empty ? Guid.NewGuid() : config.RootId };
-            config.Save(configPath);
-        }
+            var configPath = Path.Combine(dir, "root.json");
+            RootConfig config;
+            bool hadConfig = File.Exists(configPath);
+            config = hadConfig ? RootConfig.Load(configPath) : new RootConfig { Media = MediaDetector.Detect(rootPath) };
+            if (config.RootId == Guid.Empty || !hadConfig)
+            {
+                config = config with { RootId = config.RootId == Guid.Empty ? Guid.NewGuid() : config.RootId };
+                config.Save(configPath);
+            }
 
-        var log = new EventLog(Path.Combine(dir, "events.jsonl"));
-        var logRead = log.ReadAll();
-        var db = Path.Combine(dir, "catalog.db");
-        var (store, state) = OpenStore(db, config.Media, factory, logRead.Events);
-        return new CatalogFolder(rootPath, dir, fallback, config, store, log, state, logRead.CorruptLines);
+            var log = new EventLog(Path.Combine(dir, "events.jsonl"));
+            var logRead = log.ReadAll();
+            var db = Path.Combine(dir, "catalog.db");
+            var (store, state) = OpenStore(db, config.Media, factory, logRead.Events);
+            return new CatalogFolder(rootPath, dir, fallback, config, store, log, state, logRead.CorruptLines, rootLock);
+        }
+        catch
+        {
+            rootLock?.Dispose();
+            throw;
+        }
     }
 
     private static (ICatalogStore, CatalogOpenState) OpenStore(
@@ -189,7 +212,8 @@ public sealed class CatalogFolder : IDisposable
         }
         finally
         {
-            Store.Dispose();
+            try { Store.Dispose(); }
+            finally { _lock?.Dispose(); } // last: the next instance finds the catalog closed and backed up
         }
     }
 

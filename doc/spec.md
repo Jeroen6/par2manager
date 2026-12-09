@@ -21,8 +21,8 @@ verify or repair on demand.
 | Light and dark theme (follows the system), app icon | Theme choice in the app (System / Light / Dark) |
 | Root name selectable; double-click opens the file manager | |
 | Tree updates after every finished create or repair | |
-| Reopens the last root at start | Ask at start whether to continue with the last root |
-| | Several instances: keep two instances (or two computers) from working in the same root at once; approach open |
+| Asks at start whether to continue with the last root | |
+| Several instances: a root lock keeps a second instance or computer out (see *Several instances*) | |
 | | System-wide memory budget for create and repair, like MultiPar: all queues and all instances on one computer share one budget, so a second create waits instead of taking another quarter of memory (see *Memory and I/O*). Verify is limited by the disk and stays per queue |
 | Job queue with progress and cancel | Estimated time per job, for the queue and for a plan (see *Planned: estimated time*) |
 
@@ -76,6 +76,23 @@ Rules:
 - **Case sensitivity.** NTFS compares names case-insensitively, ext4 does not; names are stored as found and
   compared by the platform's rules.
 - **Visibility.** `.par2manager` is hidden on Windows and never indexed.
+
+### Several instances
+
+Two instances, or two computers, working in one root would both write its catalog and event log, queue the same
+verifies, and create overlapping sets (each indexed before the other's create finished). One root is open in one
+instance at a time.
+
+- **Lock:** `lock` in the catalog folder is held open without sharing while the root is open (a sharing violation on
+  Windows and SMB, an exclusive `flock` on Linux). The system releases it when the process ends, even after a crash,
+  so it never needs to expire or be cleaned up. `lock.info` next to it names the holder: computer, process, since
+  when. It is only information; the open file is the lock.
+- **Taken first:** `CatalogFolder.Open` takes the lock before reading anything, and releases it last, after the backup.
+  The CLI takes it too.
+- **Held elsewhere:** "*E:\ is already open in Par2 Manager on DESKTOP (since 20:10).*" with *Cancel* (the default)
+  and *Open anyway*. *Open anyway* is for a lock a network share keeps after the computer holding it dropped off; the
+  root then opens without the lock and the status bar says so.
+- A root whose catalog is in app data (read-only root) is locked there, so only on this computer.
 
 ### Planned: catalog outside the root
 

@@ -53,6 +53,7 @@ recovery set ID, resolves names against the best base folder and classifies the 
 ## Catalog
 
 `CatalogFolder.Open(root, factory)` creates or opens `.par2manager` (falling back to app data when the root is read-only),
+takes the root lock (`RootLock`, `RootInUseException` when another instance holds it; spec.md, *Several instances*),
 loads or creates `root.json`, reads `events.jsonl`, and opens the store through `ICatalogStoreFactory`, recovering
 from the backup or the log when needed. `Index()` saves a fresh index and logs it; `RecordVerify()` writes to the store
 and the log; disposing a healthy session refreshes `catalog.db.bak`.
