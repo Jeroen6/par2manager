@@ -11,6 +11,9 @@ using Par2Manager.Core.Planning;
 
 namespace Par2Manager.App.ViewModels;
 
+/// <summary>The answer to the start question about the last root.</summary>
+public enum StartChoice { NotNow, Continue, OpenAnother }
+
 /// <summary>
 /// The main window: one open root, its tree, the selected node's details, and the running job.
 /// Long work runs off the UI thread; one job at a time (one queue per disk, and a window shows one root).
@@ -74,6 +77,12 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Shows the repair dialog; null when cancelled.</summary>
     public Func<RepairViewModel, Task<RepairChoice?>>? ShowRepair { get; set; }
 
+    /// <summary>Set by the window: at start, asks what to do with the last root.</summary>
+    public Func<string, Task<StartChoice>>? AskLastRoot { get; set; }
+
+    /// <summary>Set by the window: the root is held by another instance; true opens it anyway.</summary>
+    public Func<string, Task<bool>>? ConfirmOpenAnyway { get; set; }
+
     /// <summary>Set by the window: lets the user pick a folder.</summary>
     public Func<Task<string?>>? PickFolder { get; set; }
 
@@ -86,14 +95,63 @@ public sealed partial class MainViewModel : ObservableObject
         await OpenRootAsync(path);
     }
 
+    /// <summary>
+    /// At start: a root given on the command line opens at once; otherwise the last root is offered, not opened
+    /// unasked (another instance may be working in it, or the user wants another disk).
+    /// </summary>
+    public async Task StartAsync(string? requested)
+    {
+        if (requested is not null)
+        {
+            if (Directory.Exists(requested)) await OpenRootAsync(requested);
+            else Status = $"{requested} was not found. Open a folder or drive to see its parity.";
+            return;
+        }
+        if (Settings.Load().LastRoot is not { Length: > 0 } last || AskLastRoot is null) return;
+        if (!Directory.Exists(last))
+        {
+            Status = $"The last root, {last}, is not available. Open a folder or drive to see its parity.";
+            return;
+        }
+        switch (await AskLastRoot(last))
+        {
+            case StartChoice.Continue: await OpenRootAsync(last); break;
+            case StartChoice.OpenAnother: await OpenRoot(); break;
+        }
+    }
+
     public async Task OpenRootAsync(string path)
     {
         if (IsBusy) return;
         if (!await ConfirmStopJobsAsync("Stop jobs and open", "Opening another root")) return;
         Close();
+        // A root held by another instance asks once whether to open it anyway (a lock left by a dropped computer).
+        RootInUseException? inUse = await OpenCatalogAsync(path, withoutLock: false);
+        if (inUse is not null && ConfirmOpenAnyway is not null && await ConfirmOpenAnyway(OpenAnywayText(inUse)))
+            await OpenCatalogAsync(path, withoutLock: true);
+    }
+
+    private static string OpenAnywayText(RootInUseException e) =>
+        e.Message + "\n\nOpen anyway only when that instance is no longer running, for example when its computer dropped "
+        + "off the network and the share still holds its lock. Until it is closed, nothing keeps the two apart.";
+
+    /// <summary>Opens and indexes a root; returns the exception when another instance holds it.</summary>
+    private async Task<RootInUseException?> OpenCatalogAsync(string path, bool withoutLock)
+    {
+        RootInUseException? inUse = null;
         await Run($"Opening {path}", async ct =>
         {
-            var catalog = await Task.Run(() => CatalogFolder.Open(path, new SqliteCatalogStoreFactory()), ct);
+            CatalogFolder catalog;
+            try
+            {
+                catalog = await Task.Run(() => CatalogFolder.Open(path, new SqliteCatalogStoreFactory(), withoutLock: withoutLock), ct);
+            }
+            catch (RootInUseException e)
+            {
+                inUse = e;
+                Status = $"{path} is open in another Par2 Manager.";
+                return;
+            }
             _catalog = catalog;
             RootPath = catalog.RootPath;
             Media = catalog.Config.Media;
@@ -102,6 +160,7 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 CatalogOpenState.RestoredFromBackup => "Catalog was damaged and has been restored from its backup.",
                 CatalogOpenState.RebuiltFromLog => "Catalog was rebuilt; verify history replayed from events.jsonl.",
+                _ when catalog.IsUnlocked => "Opened anyway: another Par2 Manager may still be working in this root.",
                 _ => catalog.IsFallbackLocation ? $"Root is read-only; catalog kept in {catalog.Directory}." : "",
             };
             (Settings.Load() with { LastRoot = catalog.RootPath }).Save();
@@ -112,6 +171,7 @@ public sealed partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(CanAct));
             await ReindexCore(ct);
         });
+        return inUse;
     }
 
     [RelayCommand]

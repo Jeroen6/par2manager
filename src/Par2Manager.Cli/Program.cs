@@ -31,16 +31,23 @@ internal static class Program
             Console.Error.WriteLine(Usage);
             return 2;
         }
-        return args[0] switch
+        try
         {
-            "index" => Index(args[1], args.Contains("--sets"), args.Contains("--files")),
-            "config" => Config(args[1], args.Skip(2).ToArray()),
-            "verify" => Verify(args[1], args.Length > 2 ? args[2] : "").GetAwaiter().GetResult(),
-            "repair" => Repair(args[1], args.Length > 2 ? args[2] : "").GetAwaiter().GetResult(),
-            "plan" => Create(args[1], args.Skip(2).ToArray(), execute: false).GetAwaiter().GetResult(),
-            "create" => Create(args[1], args.Skip(2).ToArray(), execute: true).GetAwaiter().GetResult(),
-            _ => Fail(Usage),
-        };
+            return args[0] switch
+            {
+                "index" => Index(args[1], args.Contains("--sets"), args.Contains("--files")),
+                "config" => Config(args[1], args.Skip(2).ToArray()),
+                "verify" => Verify(args[1], args.Length > 2 ? args[2] : "").GetAwaiter().GetResult(),
+                "repair" => Repair(args[1], args.Length > 2 ? args[2] : "").GetAwaiter().GetResult(),
+                "plan" => Create(args[1], args.Skip(2).ToArray(), execute: false).GetAwaiter().GetResult(),
+                "create" => Create(args[1], args.Skip(2).ToArray(), execute: true).GetAwaiter().GetResult(),
+                _ => Fail(Usage),
+            };
+        }
+        catch (RootInUseException e)
+        {
+            return Fail(e.Message);
+        }
     }
 
     private static ICatalogStoreFactory Factory() =>

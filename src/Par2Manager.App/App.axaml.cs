@@ -15,10 +15,18 @@ public sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var vm = new MainViewModel();
-            desktop.MainWindow = new MainWindow { DataContext = vm };
+            var window = new MainWindow { DataContext = vm };
+            desktop.MainWindow = window;
             desktop.ShutdownRequested += (_, _) => vm.Close();
-            var start = desktop.Args is { Length: > 0 } a ? a[0] : Settings.Load().LastRoot;
-            if (start is not null && Directory.Exists(start)) _ = vm.OpenRootAsync(start);
+            // A root on the command line opens at once; the last root is offered once the window is up (the question
+            // is a dialog owned by it).
+            var requested = desktop.Args is { Length: > 0 } a ? a[0] : null;
+            window.Opened += Started;
+            async void Started(object? sender, EventArgs e)
+            {
+                window.Opened -= Started;
+                await vm.StartAsync(requested);
+            }
         }
         base.OnFrameworkInitializationCompleted();
     }
