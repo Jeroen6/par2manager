@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Par2 Manager: protect your archive against bitrot</title>
+<meta name="description" content="Free desktop app for Windows and Linux that indexes the PAR2 parity sets in your archive, shows coverage and health, and creates, verifies and repairs parity.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-256.png">
+<meta property="og:title" content="Par2 Manager">
+<meta property="og:description" content="Protect your archive against bitrot with PAR2 parity: see coverage and health, and create, verify and repair parity in bulk.">
+<meta property="og:image" content="https://par2manager.nl/img/Par2-Manager.png">
+<meta property="og:url" content="https://par2manager.nl/">
+<style>
+  :root {
+    --bg: #15181b; --panel: #1e2226; --line: #2c3237; --text: #e6e9eb; --muted: #9aa3a9;
+    --teal: #12838b; --teal-hi: #1aa3ad; --amber: #f2b544; --mint: #7fd3d8;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.6 "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  a { color: var(--mint); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; gap: 12px; height: 64px; }
+  header.top img { width: 28px; height: 28px; }
+  header.top .name { font-weight: 700; font-size: 18px; }
+  header.top nav { margin-left: auto; display: flex; gap: 22px; font-size: 15px; }
+  header.top nav a { color: var(--muted); text-decoration: none; }
+  header.top nav a:hover { color: var(--text); }
+
+  .hero { padding: 72px 0 40px; text-align: center; }
+  .hero img.logo { width: 96px; height: 96px; }
+  .hero h1 { font-size: clamp(32px, 5vw, 50px); line-height: 1.15; margin: 18px 0 14px; letter-spacing: -0.02em; }
+  .hero p.lead { font-size: 20px; color: var(--muted); max-width: 680px; margin: 0 auto 30px; }
+  .btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-block; padding: 12px 22px; border-radius: 6px; font-weight: 600;
+    text-decoration: none; color: #fff; background: var(--teal); border: 1px solid var(--teal);
+  }
+  .btn:hover { background: var(--teal-hi); border-color: var(--teal-hi); }
+  .btn.ghost { background: transparent; color: var(--text); border-color: var(--line); }
+  .btn.ghost:hover { border-color: var(--muted); }
+  .small { font-size: 14px; color: var(--muted); margin-top: 14px; }
+
+  .shot { margin: 48px auto 0; max-width: 946px; }
+  .shot img, .feature img {
+    width: 100%; height: auto; display: block; border-radius: 8px;
+    border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.45);
+  }
+
+  section { padding: 64px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 30px; margin: 0 0 12px; letter-spacing: -0.01em; }
+  h3 { font-size: 22px; margin: 0 0 10px; }
+  .sub { color: var(--muted); max-width: 720px; margin: 0 0 36px; }
+
+  .points { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 20px; }
+  .point { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 20px; }
+  .point b { display: block; margin-bottom: 6px; }
+  .point span { color: var(--muted); font-size: 15px; }
+
+  .feature { display: grid; grid-template-columns: 1fr 1.5fr; gap: 40px; align-items: center; margin-bottom: 64px; }
+  .feature:last-child { margin-bottom: 0; }
+  .feature.flip { grid-template-columns: 1.5fr 1fr; }
+  .feature.flip .text { order: 2; }
+  .feature p { color: var(--muted); margin: 0 0 10px; }
+  .feature ul { color: var(--muted); padding-left: 20px; margin: 0; }
+  .feature li { margin-bottom: 4px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  code { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-size: 14px; }
+
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+
+  footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+
+  @media (max-width: 800px) {
+    .feature, .feature.flip { grid-template-columns: 1fr; gap: 20px; }
+    .feature.flip .text { order: 0; }
+    header.top nav { display: none; }
+    td:nth-child(2) { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <img src="icon.svg" alt="">
+    <span class="name">Par2 Manager</span>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/Jeroen6/par2manager">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="hero wrap">
+    <img class="logo" src="icon.svg" alt="Par2 Manager logo">
+    <h1>Protect your archive<br>against bitrot</h1>
+    <p class="lead">Par2 Manager is a free desktop app that manages PAR2 parity for large archives.
+      See which files are covered and healthy, and create, verify and repair parity in bulk.</p>
+    <div class="btns">
+      <a class="btn" href="https://github.com/Jeroen6/par2manager/releases/latest">Download</a>
+      <a class="btn ghost" href="https://github.com/Jeroen6/par2manager">Source on GitHub</a>
+    </div>
+    <p class="small">Windows and Linux · open source, MIT licence</p>
+
+    <div class="shot">
+      <img src="img/Par2-Manager.png" width="946" height="712"
+           alt="Par2 Manager main window: a folder tree with health per file and folder, and the details of a damaged file">
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <h2>Built on proven tools</h2>
+      <p class="sub">Par2 Manager does not invent its own format. It drives
+        <a href="https://github.com/animetosho/par2cmdline-turbo">par2cmdline-turbo</a> and works with ordinary PAR2 files.</p>
+      <div class="points">
+        <div class="point"><b>Standard PAR2 files</b><span>Every set it creates also works with other parity tools such as QuickPar.</span></div>
+        <div class="point"><b>Parity travels with your files</b><span>Parity sits in the same folder as the files it protects, or a subfolder, so it goes along to backups and other media.</span></div>
+        <div class="point"><b>Uses what is already there</b><span>Existing par2 sets in your archive are indexed and shown, not replaced.</span></div>
+        <div class="point"><b>Nothing else to install</b><span>Each release brings its own par2 engine and .NET.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="feature">
+        <div class="text">
+          <h3>Overview and bulk verify</h3>
+          <p>Open the root of your archive and get a tree of every folder and file with its parity coverage and health,
+            and when it was last verified.</p>
+          <ul>
+            <li>Folders show the worst state below them</li>
+            <li>Verify everything at once, or one set</li>
+            <li>A verify interval (90 days by default) flags sets that are overdue</li>
+          </ul>
+        </div>
+        <img src="img/Par2-Manager.png" width="946" height="712" alt="Tree of an archive with health and last-checked dates">
+      </div>
+
+      <div class="feature flip">
+        <div class="text">
+          <h3>Bulk create</h3>
+          <p>Protect everything without parity in one go, according to simple rules: a set per folder or per file,
+            exceptions for very large files and folders, and the redundancy you choose.</p>
+          <p>The plan is previewed before anything is written.</p>
+        </div>
+        <img src="img/Create-parity.png" width="1182" height="712" alt="Create parity dialog previewing 15 new par2 sets">
+      </div>
+
+      <div class="feature">
+        <div class="text">
+          <h3>Repair</h3>
+          <p>See per damaged set whether it can be repaired and how many blocks are intact per file.
+            Repair rebuilds the damaged or missing files from parity, checks the result and keeps the original file date.</p>
+          <p>Sets that cannot be repaired are left untouched, and you can keep the damaged originals next to the repaired files.</p>
+        </div>
+        <img src="img/Repair.png" width="822" height="632" alt="Repair dialog with one repairable and one unrepairable set">
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Health at a glance</h2>
+      <p class="sub">Each file gets one of four states.</p>
+      <table>
+        <tr><th>State</th><th>Meaning</th></tr>
+        <tr><td><span class="dot" style="background:#4caf50"></span>Intact</td><td>Verified OK within the verify interval</td></tr>
+        <tr><td><span class="dot" style="background:var(--amber)"></span>Dirty</td><td>Changed since its parity was made, never verified, or verify overdue</td></tr>
+        <tr><td><span class="dot" style="border:1px dashed var(--muted)"></span>Missing parity</td><td>No par2 set covers the file</td></tr>
+        <tr><td><span class="dot" style="background:#e53935"></span>Damaged</td><td>The last verify found it damaged, or a set names it and it is gone</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="wrap">
+      <h2>Download</h2>
+      <p class="sub">Get the latest version from the
+        <a href="https://github.com/Jeroen6/par2manager/releases/latest">releases page</a>.
+        Each download includes its own par2 engine and .NET, so nothing else needs to be installed.</p>
+      <table>
+        <tr><th>Platform</th><th>File</th><th>Install</th></tr>
+        <tr><td>Windows (x64)</td><td><code>Par2Manager-&lt;version&gt;-win-x64.zip</code></td>
+          <td>Unzip anywhere and run <code>Par2Manager.exe</code>. The build is not code-signed, so Windows SmartScreen may warn about an unknown publisher.</td></tr>
+        <tr><td>Debian / Ubuntu (x64)</td><td><code>par2manager_&lt;version&gt;_amd64.deb</code></td>
+          <td><code>sudo apt install ./par2manager_&lt;version&gt;_amd64.deb</code></td></tr>
+        <tr><td>Other Linux (x64)</td><td><code>Par2Manager-&lt;version&gt;-linux-x64.tar.gz</code></td>
+          <td>Unpack and run <code>Par2Manager/Par2Manager</code>. Needs ICU, fontconfig and X11 libraries.</td></tr>
+      </table>
+      <p class="small">Par2 Manager keeps its catalog and settings in a small hidden folder <code>.par2manager</code> in the root of your archive.
+        Deleting it only loses the verify history and settings, never the parity files.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Par2 Manager · MIT licence · uses par2cmdline-turbo (GPL-2.0-or-later)</span>
+    <span><a href="https://github.com/Jeroen6/par2manager">GitHub</a> ·
+      <a href="https://github.com/Jeroen6/par2manager/issues">Report an issue</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
