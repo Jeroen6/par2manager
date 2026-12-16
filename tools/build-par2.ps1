@@ -38,10 +38,22 @@ $sourceId = (& git -C $repo rev-parse "HEAD:external/par2cmdline-turbo" 2>$null)
 if ($sourceId) { $sourceId = "$sourceId $PlatformToolset" }
 $dirty = (& git -C $repo status --porcelain -- external/par2cmdline-turbo 2>$null)
 if ($dirty) { $sourceId = "$sourceId+dirty" }
+
+# dotnet build runs this script once for every project that imports par2.targets, in parallel. Both
+# would build in the same obj folder and lock each other's files, so one builds and the others wait
+# here, then find the binary up to date. The mutex is per checkout (named after the repo path), and
+# Windows releases it when a holder dies, which reaches the next waiter as AbandonedMutexException.
+$sha = [System.Security.Cryptography.SHA256]::Create()
+$repoHash = -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($repo.ToLowerInvariant()))[0..7] |
+    ForEach-Object { $_.ToString('x2') })
+$mutex = New-Object System.Threading.Mutex($false, "Global\Par2Manager-build-par2-$repoHash")
+try { [void]$mutex.WaitOne() } catch [System.Threading.AbandonedMutexException] { }
+try {
+
 if (-not $Force -and (Test-Path $exe) -and (Test-Path $stamp) -and $sourceId -and -not $dirty -and
     ((Get-Content $stamp -Raw).Trim() -eq $sourceId)) {
     Write-Host "par2 is up to date: $exe"
-    exit 0
+    return
 }
 
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -75,3 +87,8 @@ Set-Content -Path $stamp -Value $sourceId -NoNewline
 
 $version = (& $exe -V 2>&1 | Select-Object -First 1)
 Write-Host "Built $exe ($version)"
+
+} finally {
+    $mutex.ReleaseMutex()
+    $mutex.Dispose()
+}

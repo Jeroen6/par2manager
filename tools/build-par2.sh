@@ -35,6 +35,15 @@ done
 source_id="$(git -C "$repo" rev-parse HEAD:external/par2cmdline-turbo 2>/dev/null || true)"
 dirty="$(git -C "$repo" status --porcelain -- external/par2cmdline-turbo 2>/dev/null || true)"
 [[ -n "$dirty" ]] && source_id="$source_id+dirty"
+
+# dotnet build runs this script once for every project that imports par2.targets, in parallel. Both
+# would build in the same obj folder, so one builds and the others wait here, then find the binary up
+# to date. flock is in util-linux; without it (macOS) builds are not serialized.
+mkdir -p "$repo/tools/par2"
+if command -v flock >/dev/null; then
+  exec 9>"$repo/tools/par2/.build.lock"
+  flock 9
+fi
 if [[ $force -eq 0 && -z "$dirty" && -n "$source_id" && -x "$out/par2" && -f "$out/.source" \
       && "$(cat "$out/.source")" == "$source_id" ]]; then
   echo "par2 is up to date: $out/par2"
