@@ -29,10 +29,14 @@ button opens the `licenses/` folder with the longer upstream notice files.
 ## Start
 
 - A root given on the command line opens at once.
-- Otherwise, when the last root is available: "*Continue with E:\?* It was open when Par2 Manager last closed."
-  with *Not now*, *Open another…* and *Continue* (the default). The last root is never opened unasked: another
-  instance may be working in it, or the user wants another disk. A last root that is not available (USB disk
-  unplugged) is named in the status bar instead.
+- Otherwise the window shows the **start page**, *Recent archives*: the last 10 opened roots, newest first, with name,
+  path and when each was last opened. A click opens one; Enter opens the first, the last one used. No root is opened
+  unasked: another instance may be working in it, or the user wants another disk.
+- A root that is not there now (USB disk unplugged, share offline) is dimmed and says *not available*. It stays
+  clickable: opening it looks again, so a disk plugged in meanwhile just opens.
+- ✕ takes a root off the list; nothing on the disk changes. *Open another…* picks a folder.
+- The start page is also what remains when opening a root fails or is cancelled at the question below. On a first
+  start it only offers *Open root…*.
 - A root open in another instance or on another computer (see spec.md, *Several instances*): "*E:\ is already
   open in Par2 Manager on DESKTOP (since 20:10). Close it there first…*", with *Cancel* (the default) and *Open
   anyway*, for a lock a network share keeps after a computer dropped off. Opened anyway, the status bar says so in

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Par2Manager.Core.Catalog;
 
 namespace Par2Manager.App;
 
@@ -7,11 +8,31 @@ namespace Par2Manager.App;
 /// from the file keeps its default when read (see RootConfig).</summary>
 public sealed record Settings
 {
+    /// <summary>Only read: version 0.2 and older kept one root here instead of <see cref="RecentRoots"/>.</summary>
     public string? LastRoot { get; set; }
+
+    /// <summary>Roots opened before, newest first; the start page lists them.</summary>
+    public List<RecentRoot>? RecentRoots { get; set; }
+
     public string? EnginePath { get; set; }
 
     /// <summary>Height of the jobs panel, as last dragged.</summary>
     public double JobsPanelHeight { get; set; } = 230;
+
+    /// <summary>The recent roots, with the last root of an older version as the first entry.</summary>
+    public IReadOnlyList<RecentRoot> Recent()
+    {
+        var roots = (RecentRoots ?? []).Where(r => !string.IsNullOrEmpty(r?.Path)).ToList();
+        if (LastRoot is { Length: > 0 } last && !roots.Any(r => Core.Catalog.RecentRoots.Same(r.Path, last)))
+            roots.Insert(0, new RecentRoot { Path = last });
+        return roots;
+    }
+
+    public Settings WithOpened(string path) =>
+        this with { LastRoot = null, RecentRoots = Core.Catalog.RecentRoots.Add(Recent(), path, DateTime.UtcNow) };
+
+    public Settings WithoutRecent(string path) =>
+        this with { LastRoot = null, RecentRoots = Core.Catalog.RecentRoots.Remove(Recent(), path) };
 
     private static string FilePath => Path.Combine(Core.Catalog.AppDataFolder.Path, "settings.json");
 

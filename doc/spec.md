@@ -21,7 +21,7 @@ verify or repair on demand.
 | Light and dark theme (follows the system), app icon | Theme choice in the app (System / Light / Dark) |
 | Root name selectable; double-click opens the file manager | |
 | Tree updates after every finished create or repair | |
-| Asks at start whether to continue with the last root | |
+| Start page with the recently opened roots | |
 | Several instances: a root lock keeps a second instance or computer out (see *Several instances*) | |
 | | System-wide memory budget for create and repair, like MultiPar: all queues and all instances on one computer share one budget, so a second create waits instead of taking another quarter of memory (see *Memory and I/O*). Verify is limited by the disk and stays per queue |
 | Job queue with progress and cancel | Estimated time per job, for the queue and for a plan (see *Planned: estimated time*) |

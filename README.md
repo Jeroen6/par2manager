@@ -164,7 +164,7 @@ Folders show the worst state below them (damaged > missing parity > dirty > inta
 - [x] Media detection: Windows (seek penalty), Linux (rotational), network
 - [x] Engine adapter, verify / repair / create services, auto planner, CLI
 - [x] Desktop app: tree with health, detail pane, verify / repair / create with plan preview
-- [x] Asks at start before continuing with the last root; a root lock keeps a second instance or computer out
+- [x] Start page with the recently opened roots; a root lock keeps a second instance or computer out
 - [ ] Incremental re-index (cache parsed par2 files by size + mtime)
 - [ ] Repair screen with block map; scheduled verification; several roots
 - [ ] Deployment: Binaries, Windows installer, Linux AppImage, macOS DMG
