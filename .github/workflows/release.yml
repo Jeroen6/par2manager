@@ -1,5 +1,6 @@
 # Push a tag like v0.1.0 on main: tests both platforms, publishes them, and creates a DRAFT GitHub release with
-# Par2Manager-<version>-win-x64.zip, -linux-x64.tar.gz and par2manager_<version>_amd64.deb. Review it, then publish.
+# Par2Manager-<version>-win-x64-setup.exe, -win-x64.zip, -linux-x64.tar.gz and par2manager_<version>_amd64.deb.
+# Review it, then publish.
 name: Release
 
 on:
@@ -57,6 +58,7 @@ jobs:
           $version = "$env:TAG".TrimStart('v')
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path publish/Par2Manager -DestinationPath "dist/Par2Manager-$version-win-x64.zip"
+          tools/package-installer.ps1 publish/Par2Manager $version dist
 
       - name: Package (Linux)
         if: runner.os == 'Linux'

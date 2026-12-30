@@ -36,9 +36,13 @@ and .NET, so nothing else needs to be installed.
 
 | Platform | Download | Install |
 | --- | --- | --- |
-| Windows (x64) | `Par2Manager-<version>-win-x64.zip` | Unzip anywhere and run `Par2Manager.exe`. Windows SmartScreen may warn about an unknown publisher: the build is not code-signed. |
+| Windows (x64) | `Par2Manager-<version>-win-x64-setup.exe` | Run it, then start *Par2 Manager* from the Start menu. Installs for you alone without admin rights, or for all users. Windows SmartScreen may warn about an unknown publisher: the build is not code-signed. |
+| Windows (x64), portable | `Par2Manager-<version>-win-x64.zip` | Unzip anywhere and run `Par2Manager.exe`. |
 | Debian / Ubuntu (x64) | `par2manager_<version>_amd64.deb` | `sudo apt install ./par2manager_<version>_amd64.deb`, then start *Par2 Manager* from the menu or `par2manager`. |
 | Other Linux (x64) | `Par2Manager-<version>-linux-x64.tar.gz` | Unpack and run `Par2Manager/Par2Manager`. Needs ICU, fontconfig and X11 libraries. |
+
+To upgrade on Windows, close Par2 Manager and run the new setup. Uninstalling keeps your settings and verify history
+(`%LOCALAPPDATA%\Par2Manager` and the `.par2manager` folders).
 
 Or build from source (below).
 
@@ -85,10 +89,18 @@ dotnet publish src/Par2Manager.App -c Release -r win-x64      # or -r linux-x64,
 The engine for that platform must be in `tools/par2/<platform>/` first (the build makes it for the machine it runs on).
 A Windows build is about 51 MB, 22 MB zipped.
 
+The Windows installer is made from that publish folder with [Inno Setup](https://jrsoftware.org/isinfo.php) 6.6 or later
+(`winget install JRSoftware.InnoSetup`):
+
+```
+dotnet publish src/Par2Manager.App -c Release -r win-x64 -o bin/publish
+tools/package-installer.ps1 bin/publish 0.3.0 bin/dist        # publish folder, version, output folder
+```
+
 **Releasing:** push a tag such as `v0.1.0` on `main`. The *Release* workflow (`.github/workflows/release.yml`) tests
-both platforms, publishes them, and creates a **draft** release with the zip, the tarball and the `.deb`; review it on
-GitHub and publish it. The *CI* workflow builds and tests every push to `main` and every pull request, and fails when
-the engine could not be built.
+both platforms, publishes them, and creates a **draft** release with the installer, the zip, the tarball and the
+`.deb`; review it on GitHub and publish it. The *CI* workflow builds and tests every push to `main` and every pull
+request, and fails when the engine could not be built.
 
 The version comes from git tags through [GitVersion](https://gitversion.net) (`GitVersion.yml`): tag a release
 `v0.1.0` on `main`; until the first tag, builds are 0.1.0. It is computed in every build of a git checkout (the `dotnet`
@@ -167,7 +179,8 @@ Folders show the worst state below them (damaged > missing parity > dirty > inta
 - [x] Asks at start before continuing with the last root; a root lock keeps a second instance or computer out
 - [ ] Incremental re-index (cache parsed par2 files by size + mtime)
 - [ ] Repair screen with block map; scheduled verification; several roots
-- [ ] Deployment: Binaries, Windows installer, Linux AppImage, macOS DMG
+- [x] Deployment: binaries, Windows installer, `.deb`
+- [ ] Deployment: Linux AppImage, macOS DMG
 
 ## Known issues
 
