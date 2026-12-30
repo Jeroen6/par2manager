@@ -48,6 +48,9 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private StorageMedia _media;
     [ObservableProperty] private string _parallel = "Auto";
 
+    /// <summary>The "new version available" icon in the header.</summary>
+    public UpdateViewModel Update { get; } = new();
+
     public ObservableCollection<NodeViewModel> Nodes { get; } = [];
 
     /// <summary>The start page, shown while no root is open: roots opened before, newest first.</summary>

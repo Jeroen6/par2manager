@@ -32,14 +32,14 @@ Terminal=false
 DESKTOP
 
 size="$(du -sk "$pkg" | cut -f1)"
-# Self-contained .NET still needs the C/C++ runtime, ICU for culture formatting, and X11/fontconfig for Avalonia.
+# Self-contained .NET still needs the C/C++ runtime, ICU for culture formatting, OpenSSL for MD5 and HTTPS, and X11/fontconfig for Avalonia.
 cat > "$pkg/DEBIAN/control" <<CONTROL
 Package: par2manager
 Version: $debversion
 Architecture: amd64
 Maintainer: Jeroen Lodder <lodderj@gmail.com>
 Installed-Size: $size
-Depends: libc6, libstdc++6, libgcc-s1, zlib1g, libfontconfig1, libx11-6, libice6, libsm6, libicu72 | libicu74 | libicu76 | libicu78
+Depends: libc6, libstdc++6, libgcc-s1, zlib1g, libssl3t64 | libssl3, libfontconfig1, libx11-6, libice6, libsm6, libicu72 | libicu74 | libicu76 | libicu78
 Section: utils
 Priority: optional
 Homepage: https://github.com/Jeroen6/par2manager

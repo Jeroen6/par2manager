@@ -33,6 +33,11 @@
     <ProjectReference Include="..\Par2Manager.Catalog.Sqlite\Par2Manager.Catalog.Sqlite.csproj" />
   </ItemGroup>
 
+  <!-- Where to look for a new release, next to the app so it can be changed without a build. -->
+  <ItemGroup>
+    <None Update="update.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Licences: LICENSE (MIT) and THIRD-PARTY-NOTICES.md next to the app, and the long upstream notice files in licenses/, copied from the
        packages so they always match the versions shipped (THIRD-PARTY-NOTICES.md lists them). -->
   <ItemGroup>

@@ -27,6 +27,7 @@ public sealed class App : Application
                 window.Opened -= Started;
                 await vm.StartAsync(requested);
             }
+            _ = vm.Update.CheckAsync();
         }
         base.OnFrameworkInitializationCompleted();
     }
