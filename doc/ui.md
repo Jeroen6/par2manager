@@ -86,6 +86,9 @@ updates as each verify ends (after creates and repairs the root is re-indexed on
   (*Queued*, *Scanning 42%*, *Done*, *Needs attention*, *Failed*, *Cancelled*), a progress bar while running, the
   result line ("3 blocks damaged, 82 recovery blocks: repairable.", "Repaired photos/b.jpg; originals kept as
   .damaged.") with its duration, and ✕ to cancel. *Cancel all*, *Clear finished*, *Hide*.
+- **Click a job's name** to select what it works on in the tree: the folders above it expand and the tree scrolls to
+  it. The tree does not show par2 files, so that is the data file of a set of one, or the folder that holds all the
+  files of a larger set. A file that is no longer in the tree leads to the nearest folder above it.
 - A grip on the panel's top edge resizes it (90 px up to all but 200 px of the window); the height is remembered.
 - **Follows the work:** when a job starts, the list scrolls so the first running job is at the top, with the queue
   below it. It does not scroll while the pointer is over the list.
