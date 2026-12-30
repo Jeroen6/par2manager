@@ -29,10 +29,14 @@ button opens the `licenses/` folder with the longer upstream notice files.
 ## Start
 
 - A root given on the command line opens at once.
-- Otherwise, when the last root is available: "*Continue with E:\?* It was open when Par2 Manager last closed."
-  with *Not now*, *Open another…* and *Continue* (the default). The last root is never opened unasked: another
-  instance may be working in it, or the user wants another disk. A last root that is not available (USB disk
-  unplugged) is named in the status bar instead.
+- Otherwise the window shows the **start page**, *Recent archives*: the last 10 opened roots, newest first, with name,
+  path and when each was last opened. A click opens one; Enter opens the first, the last one used. No root is opened
+  unasked: another instance may be working in it, or the user wants another disk.
+- A root that is not there now (USB disk unplugged, share offline) is dimmed and says *not available*. It stays
+  clickable: opening it looks again, so a disk plugged in meanwhile just opens.
+- ✕ takes a root off the list; nothing on the disk changes. *Open another…* picks a folder.
+- The start page is also what remains when opening a root fails or is cancelled at the question below. On a first
+  start it only offers *Open root…*.
 - A root open in another instance or on another computer (see spec.md, *Several instances*): "*E:\ is already
   open in Par2 Manager on DESKTOP (since 20:10). Close it there first…*", with *Cancel* (the default) and *Open
   anyway*, for a lock a network share keeps after a computer dropped off. Opened anyway, the status bar says so in
@@ -89,6 +93,9 @@ updates as each verify ends (after creates and repairs the root is re-indexed on
   (*Queued*, *Scanning 42%*, *Done*, *Needs attention*, *Failed*, *Cancelled*), a progress bar while running, the
   result line ("3 blocks damaged, 82 recovery blocks: repairable.", "Repaired photos/b.jpg; originals kept as
   .damaged.") with its duration, and ✕ to cancel. *Cancel all*, *Clear finished*, *Hide*.
+- **Click a job's name** to select what it works on in the tree: the folders above it expand and the tree scrolls to
+  it. The tree does not show par2 files, so that is the data file of a set of one, or the folder that holds all the
+  files of a larger set. A file that is no longer in the tree leads to the nearest folder above it.
 - A grip on the panel's top edge resizes it (90 px up to all but 200 px of the window); the height is remembered.
 - **Follows the work:** when a job starts, the list scrolls so the first running job is at the top, with the queue
   below it. It does not scroll while the pointer is over the list.

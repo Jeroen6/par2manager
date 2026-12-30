@@ -18,8 +18,8 @@ public sealed class App : Application
             var window = new MainWindow { DataContext = vm };
             desktop.MainWindow = window;
             desktop.ShutdownRequested += (_, _) => vm.Close();
-            // A root on the command line opens at once; the last root is offered once the window is up (the question
-            // is a dialog owned by it).
+            // A root on the command line opens at once; otherwise the window shows the start page. Once the window is up:
+            // opening a root can ask a question in a dialog owned by it.
             var requested = desktop.Args is { Length: > 0 } a ? a[0] : null;
             window.Opened += Started;
             async void Started(object? sender, EventArgs e)
