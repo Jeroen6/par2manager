@@ -107,7 +107,43 @@
       </DockPanel>
     </Border>
 
-    <Grid ColumnDefinitions="*,Auto,340">
+    <Panel>
+    <!-- Start page: the recent roots, while no root is open -->
+    <ScrollViewer x:Name="StartPage" IsVisible="{Binding !HasRoot}" IsEnabled="{Binding !IsBusy}" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel MaxWidth="640" Margin="24,40" Spacing="16">
+        <TextBlock Text="Recent archives" FontSize="18" FontWeight="SemiBold" IsVisible="{Binding HasRecent}" />
+        <TextBlock Text="No archives opened yet. Open a folder or drive to see its parity." Foreground="{DynamicResource InkBody}"
+                   TextWrapping="Wrap" IsVisible="{Binding !HasRecent}" />
+        <Border Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6"
+                ClipToBounds="True" IsVisible="{Binding HasRecent}">
+          <ItemsControl x:Name="RecentList" ItemsSource="{Binding Recent}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:RecentRootViewModel">
+                <Grid ColumnDefinitions="*,Auto">
+                  <Button Classes="row" Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).OpenRecentCommand}"
+                          CommandParameter="{Binding}" ToolTip.Tip="{Binding Path}" AutomationProperties.Name="{Binding Path}">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Opacity="{Binding NameOpacity}" Spacing="2">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Path}" Classes="mono" FontSize="12" Foreground="{DynamicResource InkSubtle}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding Note}" Classes="label" VerticalAlignment="Center" Margin="12,0,0,0" />
+                    </Grid>
+                  </Button>
+                  <Button Grid.Column="1" Classes="row" Content="✕" FontSize="11" Padding="12,0" VerticalAlignment="Stretch"
+                          Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).ForgetRecentCommand}" CommandParameter="{Binding}"
+                          ToolTip.Tip="Remove from this list; nothing on the disk changes" AutomationProperties.Name="Remove from this list" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <Button Classes="primary" Content="Open another…" Command="{Binding OpenRootCommand}" IsVisible="{Binding HasRecent}" />
+        <Button Classes="primary" Content="Open root…" Command="{Binding OpenRootCommand}" IsVisible="{Binding !HasRecent}" />
+      </StackPanel>
+    </ScrollViewer>
+
+    <Grid ColumnDefinitions="*,Auto,340" IsVisible="{Binding HasRoot}">
       <!-- Tree -->
       <DockPanel Grid.Column="0" Background="{DynamicResource PanelBg}">
         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,110,110" Margin="16,8,16,6">
@@ -228,5 +264,6 @@
         </StackPanel>
       </ScrollViewer>
     </Grid>
+    </Panel>
   </DockPanel>
 </Window>

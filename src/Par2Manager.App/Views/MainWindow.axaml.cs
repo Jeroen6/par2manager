@@ -17,6 +17,12 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         Closing += OnClosing;
+        // Enter opens the most recent root.
+        Opened += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            if (StartPage.IsEffectivelyVisible)
+                RecentList.ContainerFromIndex(0)?.FindDescendantOfType<Button>()?.Focus(NavigationMethod.Tab);
+        }, DispatcherPriority.Background);
         // Job state colours come from code; health icons and diagrams redraw themselves.
         ActualThemeVariantChanged += (_, _) => (DataContext as MainViewModel)?.Jobs?.Recolour();
         RootTitleText.AddHandler(InputElement.DoubleTappedEvent, RootTitleDoubleTapped, RoutingStrategies.Bubble, handledEventsToo: true);
@@ -60,14 +66,6 @@ public sealed partial class MainWindow : Window
             vm.ConfirmStop = (action, text, keep) => Dialogs.ConfirmAsync(this, action, text, keep, safeIsDefault: true);
             vm.ShowRepair = repair => new RepairWindow { DataContext = repair }.ShowDialog<RepairChoice?>(this);
             vm.ConfirmPlan = plan => new PlanWindow { DataContext = plan }.ShowDialog<Core.Planning.CreatePlan?>(this);
-            vm.AskLastRoot = async last => await Dialogs.ChooseAsync(this, "Par2 Manager",
-                    $"Continue with {last}?\n\nIt was open when Par2 Manager last closed.",
-                    ["Not now", "Open another…", "Continue"], primary: 2, cancel: 0) switch
-                {
-                    2 => StartChoice.Continue,
-                    1 => StartChoice.OpenAnother,
-                    _ => StartChoice.NotNow,
-                };
             vm.ConfirmOpenAnyway = text => Dialogs.ConfirmAsync(this, "Open anyway", text, "Cancel", safeIsDefault: true);
             vm.ShowSettings = settings => new SettingsWindow { DataContext = settings }.ShowDialog<Core.Catalog.RootConfig?>(this);
             // Each opened root gets a new job list.
