@@ -49,6 +49,9 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private StorageMedia _media;
     [ObservableProperty] private string _parallel = "Auto";
 
+    /// <summary>The "new version available" icon in the header.</summary>
+    public UpdateViewModel Update { get; } = new();
+
     public ObservableCollection<NodeViewModel> Nodes { get; } = [];
     public IReadOnlyList<StorageMedia> MediaChoices { get; } = Enum.GetValues<StorageMedia>();
 

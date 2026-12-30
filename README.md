@@ -38,9 +38,23 @@ and .NET, so nothing else needs to be installed.
 | --- | --- | --- |
 | Windows (x64) | `Par2Manager-<version>-win-x64.zip` | Unzip anywhere and run `Par2Manager.exe`. Windows SmartScreen may warn about an unknown publisher: the build is not code-signed. |
 | Debian / Ubuntu (x64) | `par2manager_<version>_amd64.deb` | `sudo apt install ./par2manager_<version>_amd64.deb`, then start *Par2 Manager* from the menu or `par2manager`. |
-| Other Linux (x64) | `Par2Manager-<version>-linux-x64.tar.gz` | Unpack and run `Par2Manager/Par2Manager`. Needs ICU, fontconfig and X11 libraries. |
+| Other Linux (x64) | `Par2Manager-<version>-linux-x64.tar.gz` | Unpack and run `Par2Manager/Par2Manager`. Needs ICU, OpenSSL, fontconfig and X11 libraries. |
 
 Or build from source (below).
+
+### New versions
+
+At start, at most once a day, Par2 Manager asks GitHub for the latest release; nothing about you or your files is sent.
+When there is a newer one, a small icon next to the app name opens the releases page. `update.json`, next to the
+program, sets this up:
+
+| Key | Meaning |
+| --- | --- |
+| `checkUrl` | Address that answers with JSON holding the newest version in `tag_name`, like GitHub's `releases/latest`. Empty: never check |
+| `releasesUrl` | Page the icon opens |
+| `everyDays` | Days between checks |
+
+The last check is kept in `update-check.json` in local app data (`Par2Manager`); delete it to check at the next start.
 
 ## Layout
 
@@ -89,6 +103,9 @@ A Windows build is about 51 MB, 22 MB zipped.
 both platforms, publishes them, and creates a **draft** release with the zip, the tarball and the `.deb`; review it on
 GitHub and publish it. The *CI* workflow builds and tests every push to `main` and every pull request, and fails when
 the engine could not be built.
+
+**Forking:** the app looks for new versions at the addresses in `src/Par2Manager.App/update.json`. Point both at your own
+repository, otherwise your users are sent to the releases here (see [New versions](#new-versions)).
 
 The version comes from git tags through [GitVersion](https://gitversion.net) (`GitVersion.yml`): tag a release
 `v0.1.0` on `main`; until the first tag, builds are 0.1.0. It is computed in every build of a git checkout (the `dotnet`

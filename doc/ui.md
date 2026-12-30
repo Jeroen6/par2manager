@@ -40,6 +40,9 @@ button opens the `licenses/` folder with the longer upstream notice files.
 
 ## Main window: tree view
 
+- **New version:** when a newer release is known, a small teal download arrow appears after the app name, with the
+  version in its tooltip; a click opens the releases page. No dialog, badge or text. Nothing shows while checking, or
+  when a check fails.
 - **Header:** app icon and name, *Open root…*, the root name (`ARCHIVE-2TB  (E:\)`), *Settings*, *Re-index*,
   *Verify all*, and the primary action *Protect all unprotected*. The root name is selectable text (to copy the
   path); a double-click opens the root in the file manager.

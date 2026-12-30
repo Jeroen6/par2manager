@@ -102,6 +102,11 @@ public sealed partial class MainWindow : Window
 
     private async void AboutClick(object? sender, RoutedEventArgs e) => await new AboutWindow().ShowDialog(this);
 
+    private async void UpdateClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel { Update.ReleasesPage: { } page }) await Launcher.LaunchUriAsync(page);
+    }
+
     /// <summary>Set once the user agreed to stop the jobs; the next close goes through.</summary>
     private bool _closeAgreed;
 

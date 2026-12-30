@@ -25,6 +25,7 @@ verify or repair on demand.
 | Several instances: a root lock keeps a second instance or computer out (see *Several instances*) | |
 | | System-wide memory budget for create and repair, like MultiPar: all queues and all instances on one computer share one budget, so a second create waits instead of taking another quarter of memory (see *Memory and I/O*). Verify is limited by the disk and stays per queue |
 | Job queue with progress and cancel | Estimated time per job, for the queue and for a plan (see *Planned: estimated time*) |
+| Icon when a newer release is out (`update.json`) | Updating from within the app |
 
 ## The `.par2manager` folder
 

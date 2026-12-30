@@ -1,0 +1,6 @@
+{
+  // Forking Par2 Manager? Point both addresses at your own repository, or empty checkUrl to turn the check off.
+  "checkUrl": "https://api.github.com/repos/Jeroen6/par2manager/releases/latest",
+  "releasesUrl": "https://github.com/Jeroen6/par2manager/releases",
+  "everyDays": 1
+}

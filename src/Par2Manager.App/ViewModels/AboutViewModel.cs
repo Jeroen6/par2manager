@@ -28,6 +28,11 @@ public sealed partial class AboutViewModel
     /// <summary>The upstream notice files every build puts in licenses/.</summary>
     public static string LicensesFolder => Path.Combine(AppContext.BaseDirectory, "licenses");
 
+    /// <summary>The running program's informational version, with branch and commit.</summary>
+    public static string AppVersion { get; } =
+        typeof(AboutViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+        ?? typeof(AboutViewModel).Assembly.GetName().Version?.ToString() ?? "unknown";
+
     /// <summary>The version without build metadata, e.g. 0.1.0 or 0.1.0-67.</summary>
     public string Version { get; }
 
@@ -45,8 +50,7 @@ public sealed partial class AboutViewModel
 
     public AboutViewModel()
     {
-        FullVersion = typeof(AboutViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-                      ?? typeof(AboutViewModel).Assembly.GetName().Version?.ToString() ?? "unknown";
+        FullVersion = AppVersion;
         Version = FullVersion.Split('+')[0];
         if (File.Exists(NoticesPath))
             (Components, LicenceTexts) = Parse(File.ReadAllText(NoticesPath));
