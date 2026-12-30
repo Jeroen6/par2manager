@@ -29,7 +29,8 @@ public static class ParityJobs
                 _ => new JobOutcome("The engine could not verify this set.", Failed: true),
             };
         }, target: set.RecoverySetId.ToString(),
-            touches: index is not null && RenameCandidates.For(index, set).Count > 0 ? Folders(set) : null);
+            touches: index is not null && RenameCandidates.For(index, set).Count > 0 ? Folders(set) : null,
+            files: DataFiles(set));
 
     public static Job Create(this JobQueue queue, CatalogFolder catalog, Par2Engine engine, PlannedSet set, CreatePlan plan) =>
         queue.Enqueue(JobKind.Create, set.Par2Path, async ctx =>
@@ -41,7 +42,8 @@ public static class ParityJobs
             return c.CheckedAtCreation
                 ? JobOutcome.Ok($"{what}; read back intact.")
                 : new JobOutcome($"{what}, but the par2 files did not read back intact ({c.ReadBackProblem}). Verify the set.", Attention: true);
-        }, target: set.Par2Path, touches: [RootIndexer.DirName(set.Par2Path)]);
+        }, target: set.Par2Path, touches: [RootIndexer.DirName(set.Par2Path)],
+            files: [.. set.Files.Select(f => f.RelPath)]);
 
     public static Job Repair(this JobQueue queue, CatalogFolder catalog, Par2Engine engine, ParSet set, bool keepOriginals,
         RootIndex? index = null) =>
@@ -55,7 +57,7 @@ public static class ParityJobs
             if (o.Renamed.Count > 0)
                 text = $"{text} Renamed {(o.Renamed.Count == 1 ? "1 file" : $"{o.Renamed.Count} files")} back to the name in the set.".Trim();
             return JobOutcome.Ok(text.Length == 0 ? "Nothing needed repair." : text);
-        }, target: set.RecoverySetId.ToString(), touches: Folders(set));
+        }, target: set.RecoverySetId.ToString(), touches: Folders(set), files: DataFiles(set));
 
     /// <summary>The folders of a set's par2 files and of its data files (a repair writes both).</summary>
     public static IReadOnlyList<string> Folders(ParSet set) =>
@@ -63,6 +65,31 @@ public static class ParityJobs
             .Concat(set.Members.SelectMany(m => new[] { m.ResolvedRelPath, RootIndexer.Resolve(set.BasePath, m.Name) })
                 .OfType<string>().Select(RootIndexer.DirName))
             .Distinct(StringComparer.Ordinal).ToList();
+
+    /// <summary>
+    /// Where a job's work shows in the tree (relative to the root), as the tree does not show par2 files: the data file
+    /// of a set of one, else the deepest folder that holds all of the set's files. The set is looked up in the current
+    /// index, so files renamed or restored since the job was queued are found; a set not in it (a create still waiting)
+    /// uses the files known when it was queued.
+    /// </summary>
+    public static string PlaceInTree(Job job, RootIndex index)
+    {
+        var set = index.Sets.FirstOrDefault(s => s.Par2Files.Contains(job.Title, StringComparer.Ordinal));
+        var files = set is { Members.Count: > 0 } ? DataFiles(set) : job.Files;
+        if (files.Count == 0) return RootIndexer.DirName(job.Title);
+        if (files.Count == 1) return files[0];
+        var common = RootIndexer.DirName(files[0]).Split('/', StringSplitOptions.RemoveEmptyEntries);
+        foreach (var file in files.Skip(1))
+        {
+            var folder = RootIndexer.DirName(file).Split('/', StringSplitOptions.RemoveEmptyEntries);
+            common = [.. common.Zip(folder).TakeWhile(p => p.First == p.Second).Select(p => p.First)];
+        }
+        return string.Join('/', common);
+    }
+
+    /// <summary>A set's data files where the tree shows them: under their current name, or where they should have been.</summary>
+    private static IReadOnlyList<string> DataFiles(ParSet set) =>
+        [.. set.Members.Select(m => m.ResolvedRelPath ?? RootIndexer.Resolve(set.BasePath, m.Name) ?? m.Name)];
 
     private static string Blocks(int n) => n == 1 ? "1 block" : $"{n:N0} blocks";
 }

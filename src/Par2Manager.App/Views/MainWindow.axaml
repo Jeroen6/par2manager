@@ -85,11 +85,17 @@
                 <Border BorderBrush="{DynamicResource LineSoft}" BorderThickness="0,0,0,1" Padding="4,4">
                   <Grid ColumnDefinitions="64,*,140,140,32">
                     <TextBlock Grid.Column="0" Text="{Binding Kind}" Classes="label" VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                      <TextBlock Text="{Binding Title}" Classes="mono" FontSize="12.5" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
-                      <TextBlock Text="{Binding Detail}" FontSize="11.5" Foreground="{DynamicResource InkSubtle}" TextTrimming="CharacterEllipsis"
-                                 ToolTip.Tip="{Binding Detail}" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
+                    <!-- Click: select the job's file or folder in the tree. -->
+                    <Button Grid.Column="1" Command="{Binding ShowInTreeCommand}" Background="Transparent" BorderThickness="0"
+                            Padding="4,1" Margin="-4,0,8,0" Cursor="Hand" VerticalAlignment="Center"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                            ToolTip.Tip="{Binding TitleTip}" AutomationProperties.Name="{Binding Title}">
+                      <StackPanel>
+                        <TextBlock Text="{Binding Title}" Classes="mono" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Detail}" FontSize="11.5" Foreground="{DynamicResource InkSubtle}" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding Detail}" IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      </StackPanel>
+                    </Button>
                     <TextBlock Grid.Column="2" Text="{Binding State}" Foreground="{Binding StateBrush}" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" />
                     <ProgressBar Grid.Column="3" Minimum="0" Maximum="100" Value="{Binding Percent}" Height="6" MinHeight="6"
                                  MinWidth="0" IsVisible="{Binding IsRunning}" VerticalAlignment="Center" Margin="0,0,12,0" />

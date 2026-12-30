@@ -20,8 +20,9 @@ public sealed record JobContext(CancellationToken Token, IProgress<Par2Progress>
 public sealed class Job
 {
     internal Job(int id, JobKind kind, string title, string? target, Func<JobContext, Task<JobOutcome>> work,
-        IReadOnlyList<string>? touches)
+        IReadOnlyList<string>? touches, IReadOnlyList<string>? files)
     {
+        Files = files ?? [];
         Id = id;
         Kind = kind;
         Title = title;
@@ -41,6 +42,9 @@ public sealed class Job
 
     /// <summary>Folders (relative to the root) whose files the job writes; refreshed in the index when it ends.</summary>
     public IReadOnlyList<string> Touches { get; }
+
+    /// <summary>The data files (relative to the root) the job is about, as known when it was queued.</summary>
+    public IReadOnlyList<string> Files { get; }
 
     public JobState State { get; internal set; }
     public double Percent { get; internal set; }
@@ -86,7 +90,7 @@ public sealed class JobQueue(Func<int> verifySlots) : IDisposable
 
     /// <summary>Queues work; returns the job already waiting or running for the same target instead of a duplicate.</summary>
     public Job Enqueue(JobKind kind, string title, Func<JobContext, Task<JobOutcome>> work, string? target = null,
-        IReadOnlyList<string>? touches = null)
+        IReadOnlyList<string>? touches = null, IReadOnlyList<string>? files = null)
     {
         Job job;
         lock (_gate)
@@ -94,7 +98,7 @@ public sealed class JobQueue(Func<int> verifySlots) : IDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (target is not null && _jobs.FirstOrDefault(j => !j.IsFinished && j.Kind == kind && j.Target == target) is { } existing)
                 return existing;
-            job = new Job(_nextId++, kind, title, target, work, touches);
+            job = new Job(_nextId++, kind, title, target, work, touches, files);
             _jobs.Add(job);
         }
         Changed?.Invoke(job);

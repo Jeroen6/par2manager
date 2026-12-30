@@ -68,6 +68,7 @@ public sealed partial class MainWindow : Window
             vm.ConfirmPlan = plan => new PlanWindow { DataContext = plan }.ShowDialog<Core.Planning.CreatePlan?>(this);
             vm.ConfirmOpenAnyway = text => Dialogs.ConfirmAsync(this, "Open anyway", text, "Cancel", safeIsDefault: true);
             vm.ShowSettings = settings => new SettingsWindow { DataContext = settings }.ShowDialog<Core.Catalog.RootConfig?>(this);
+            vm.ScrollToNode = ScrollToNode;
             // Each opened root gets a new job list.
             vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.Jobs)) WatchJobs(vm.Jobs); };
             WatchJobs(vm.Jobs);
@@ -97,6 +98,16 @@ public sealed partial class MainWindow : Window
             JobsScroll.Offset = new Vector(0, Math.Max(0, top.Y));
         }, DispatcherPriority.Background);
     }
+
+    /// <summary>Scrolls the tree to a node and focuses its row, so the arrow keys go on from there. Posted at background
+    /// priority: the rows of folders that were just expanded exist only after the next layout.</summary>
+    private void ScrollToNode(NodeViewModel node) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (Tree.TreeContainerFromItem(node) is not { } row) return;
+            row.Focus();
+            row.BringIntoView();
+        }, DispatcherPriority.Background);
 
     private async void AboutClick(object? sender, RoutedEventArgs e) => await new AboutWindow().ShowDialog(this);
 
