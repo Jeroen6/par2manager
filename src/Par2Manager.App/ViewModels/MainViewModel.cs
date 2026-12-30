@@ -166,7 +166,7 @@ public sealed partial class MainViewModel : ObservableObject
             (Settings.Load() with { LastRoot = catalog.RootPath }).Save();
             // One queue per root: the root is one disk or server (doc/spec.md, Concurrency).
             _queue = new JobQueue(() => _catalog?.Config.EffectiveParallelJobs ?? 1);
-            Jobs = new JobsViewModel(_queue, OnJobFinished);
+            Jobs = new JobsViewModel(_queue, OnJobFinished, ShowInTree);
             OnPropertyChanged(nameof(HasRoot));
             OnPropertyChanged(nameof(CanAct));
             await ReindexCore(ct);
@@ -201,6 +201,30 @@ public sealed partial class MainViewModel : ObservableObject
         Nodes.Add(root);
         RootTitle = RootDisplayName(_catalog.RootPath);
         Selected = Flatten(Nodes).FirstOrDefault(n => n.RelPath == keepPath) ?? root;
+    }
+
+    /// <summary>Set by the window: scrolls the tree to a node whose parents have just been expanded.</summary>
+    public Action<NodeViewModel>? ScrollToNode { get; set; }
+
+    /// <summary>
+    /// Selects what a job works on: its data file, or the folder of a set with several files. When that is not in the
+    /// tree (any more), the nearest folder above it.
+    /// </summary>
+    private void ShowInTree(Job job)
+    {
+        if (_index is null || Nodes.Count == 0) return;
+        var path = ParityJobs.PlaceInTree(job, _index);
+        var node = Nodes[0];
+        while (node.RelPath != path)
+        {
+            var next = node.Children.FirstOrDefault(c =>
+                c.RelPath == path || (c.IsFolder && path.StartsWith(c.RelPath + "/", StringComparison.Ordinal)));
+            if (next is null) break;
+            node.IsExpanded = true;
+            node = next;
+        }
+        Selected = node;
+        ScrollToNode?.Invoke(node);
     }
 
     private static IEnumerable<NodeViewModel> Flatten(IEnumerable<NodeViewModel> nodes) =>

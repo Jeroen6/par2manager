@@ -15,6 +15,7 @@ public sealed partial class JobsViewModel : ObservableObject
 {
     private readonly JobQueue _queue;
     private readonly Action<Job> _finished;
+    private readonly Action<Job> _showInTree;
     private readonly Dictionary<int, JobViewModel> _byId = [];
 
     public ObservableCollection<JobViewModel> Items { get; } = [];
@@ -27,8 +28,9 @@ public sealed partial class JobsViewModel : ObservableObject
     /// <summary>The panel is shown.</summary>
     [ObservableProperty] private bool _isOpen;
 
-    public JobsViewModel(JobQueue queue, Action<Job> finished)
+    public JobsViewModel(JobQueue queue, Action<Job> finished, Action<Job> showInTree)
     {
+        _showInTree = showInTree;
         _queue = queue;
         _finished = finished;
         _queue.Changed += job => Dispatcher.UIThread.Post(() => Apply(job));
@@ -54,7 +56,7 @@ public sealed partial class JobsViewModel : ObservableObject
     {
         if (!_byId.TryGetValue(job.Id, out var vm))
         {
-            vm = new JobViewModel(job, _queue);
+            vm = new JobViewModel(job, _queue, _showInTree);
             _byId[job.Id] = vm;
             Items.Add(vm);
             OnPropertyChanged(nameof(HasItems));
@@ -106,7 +108,7 @@ public sealed partial class JobsViewModel : ObservableObject
     private void Toggle() => IsOpen = !IsOpen;
 }
 
-public sealed partial class JobViewModel(Job job, JobQueue queue) : ObservableObject
+public sealed partial class JobViewModel(Job job, JobQueue queue, Action<Job> showInTree) : ObservableObject
 {
     private static IBrush Running => ThemeColors.Accent;
     private static IBrush Ok => ThemeColors.Ok;
@@ -150,6 +152,11 @@ public sealed partial class JobViewModel(Job job, JobQueue queue) : ObservableOb
 
     [RelayCommand(CanExecute = nameof(CanCancel))]
     private void Cancel() => queue.Cancel(Job);
+
+    public string TitleTip => $"{Title}\nClick to show it in the tree";
+
+    [RelayCommand]
+    private void ShowInTree() => showInTree(Job);
 
     private static string Elapsed(TimeSpan t) =>
         t.TotalHours >= 1 ? $"{(int)t.TotalHours} h {t.Minutes} min"

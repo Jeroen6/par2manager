@@ -1,4 +1,5 @@
 using Par2Manager.Core.Engine;
+using Par2Manager.Core.Indexing;
 using Par2Manager.Core.Jobs;
 
 namespace Par2Manager.Core.Tests;
@@ -156,6 +157,51 @@ public sealed class JobQueueTests
         Assert.AreEqual(JobState.Queued, seen[0].Item1);
         Assert.IsTrue(seen.Any(e => e == (JobState.Running, 50)));
         Assert.AreEqual((JobState.Succeeded, 100.0), seen[^1]);
+    }
+
+    private static ParSet Set(string par2, string basePath, params (string Name, string? OnDisk)[] files) => new()
+    {
+        RecoverySetId = default,
+        Par2Files = [par2],
+        BasePath = basePath,
+        Members = [.. files.Select(f => new SetMember(default, f.Name, false, 1, f.OnDisk,
+            f.OnDisk is null ? MemberStatus.Missing : MemberStatus.Covered))],
+    };
+
+    private static RootIndex Index(params ParSet[] sets) => new()
+    {
+        RootPath = "root",
+        Files = new Dictionary<string, FsFile>(),
+        Sets = sets,
+        Coverage = new Dictionary<string, IReadOnlyList<ParSet>>(),
+        UnreadablePar2Files = [],
+        Excluded = new HashSet<string>(),
+    };
+
+    private static string Place(string par2, RootIndex index, params string[] files)
+    {
+        using var queue = new JobQueue(() => 1);
+        var job = queue.Enqueue(JobKind.Create, par2, _ => Task.FromResult(JobOutcome.Ok("")), files: files);
+        return ParityJobs.PlaceInTree(job, index);
+    }
+
+    [TestMethod]
+    public void A_job_is_placed_at_its_file_or_the_folder_of_all_its_files()
+    {
+        Assert.AreEqual("a/x.bin", Place("a/x.par2", Index(Set("a/x.par2", "a", ("x.bin", "a/x.bin")))));
+        Assert.AreEqual("a", Place("a/a.par2", Index(Set("a/a.par2", "a", ("x.bin", "a/x.bin"), ("y.bin", "a/y.bin")))));
+        Assert.AreEqual("a", Place("a/a.par2", Index(Set("a/a.par2", "a", ("b/x", "a/b/x"), ("bc/y", "a/bc/y")))),
+            "whole folder names are compared, not letters");
+        Assert.AreEqual("", Place("all.par2", Index(Set("all.par2", "", ("a/x", "a/x"), ("b/y", "b/y")))), "the root");
+    }
+
+    [TestMethod]
+    public void A_job_is_placed_by_the_current_index_before_the_files_it_was_queued_with()
+    {
+        Assert.AreEqual("a/new.bin", Place("a/x.par2", Index(Set("a/x.par2", "a", ("x.bin", "a/new.bin"))), "a/x.bin"), "renamed");
+        Assert.AreEqual("a/x.bin", Place("a/x.par2", Index(Set("a/x.par2", "a", ("x.bin", null))), "a/old.bin"), "gone from disk");
+        Assert.AreEqual("a/x.bin", Place("a/x.par2", Index(), "a/x.bin"), "a create that has not run yet");
+        Assert.AreEqual("a", Place("a/x.par2", Index()), "nothing known: the par2 file's folder");
     }
 
     private static List<Par2Progress> Map(JobKind kind, params (string Phase, double Percent)[] raw)
