@@ -11,15 +11,14 @@ using Par2Manager.Core.Planning;
 
 namespace Par2Manager.App.ViewModels;
 
-/// <summary>The answer to the start question about the last root.</summary>
-public enum StartChoice { NotNow, Continue, OpenAnother }
-
 /// <summary>
 /// The main window: one open root, its tree, the selected node's details, and the running job.
 /// Long work runs off the UI thread; one job at a time (one queue per disk, and a window shows one root).
 /// </summary>
 public sealed partial class MainViewModel : ObservableObject
 {
+    private const string NoRoot = "No root open";
+
     private CatalogFolder? _catalog;
     private RootIndex? _index;
     private CancellationTokenSource? _cts;
@@ -36,7 +35,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private JobsViewModel? _jobs;
 
     [ObservableProperty] private string? _rootPath;
-    [ObservableProperty] private string _rootTitle = "No root open";
+    [ObservableProperty] private string _rootTitle = NoRoot;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(MenuCanVerify), nameof(MenuCanRepair), nameof(MenuCanCreate))]
     private NodeViewModel? _selected;
 
@@ -50,6 +49,11 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _parallel = "Auto";
 
     public ObservableCollection<NodeViewModel> Nodes { get; } = [];
+
+    /// <summary>The start page, shown while no root is open: roots opened before, newest first.</summary>
+    public ObservableCollection<RecentRootViewModel> Recent { get; } = [];
+    public bool HasRecent => Recent.Count > 0;
+
     public IReadOnlyList<StorageMedia> MediaChoices { get; } = Enum.GetValues<StorageMedia>();
 
     /// <summary>"Auto" follows the medium (2 on an SSD, else 1); a number overrides it for this root.</summary>
@@ -77,14 +81,13 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Shows the repair dialog; null when cancelled.</summary>
     public Func<RepairViewModel, Task<RepairChoice?>>? ShowRepair { get; set; }
 
-    /// <summary>Set by the window: at start, asks what to do with the last root.</summary>
-    public Func<string, Task<StartChoice>>? AskLastRoot { get; set; }
-
     /// <summary>Set by the window: the root is held by another instance; true opens it anyway.</summary>
     public Func<string, Task<bool>>? ConfirmOpenAnyway { get; set; }
 
     /// <summary>Set by the window: lets the user pick a folder.</summary>
     public Func<Task<string?>>? PickFolder { get; set; }
+
+    public MainViewModel() => LoadRecent();
 
     private Par2Engine? Engine() => Par2Engine.Locate(Settings.Load().EnginePath);
 
@@ -96,8 +99,8 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// At start: a root given on the command line opens at once; otherwise the last root is offered, not opened
-    /// unasked (another instance may be working in it, or the user wants another disk).
+    /// At start: a root given on the command line opens at once; otherwise the start page offers the recent
+    /// roots. None is opened unasked (another instance may be working in it, or the user wants another disk).
     /// </summary>
     public async Task StartAsync(string? requested)
     {
@@ -107,17 +110,33 @@ public sealed partial class MainViewModel : ObservableObject
             else Status = $"{requested} was not found. Open a folder or drive to see its parity.";
             return;
         }
-        if (Settings.Load().LastRoot is not { Length: > 0 } last || AskLastRoot is null) return;
-        if (!Directory.Exists(last))
-        {
-            Status = $"The last root, {last}, is not available. Open a folder or drive to see its parity.";
-            return;
-        }
-        switch (await AskLastRoot(last))
-        {
-            case StartChoice.Continue: await OpenRootAsync(last); break;
-            case StartChoice.OpenAnother: await OpenRoot(); break;
-        }
+        // Nothing is opened unasked: the start page lists the recent roots.
+    }
+
+    /// <summary>Fills the start page from the settings, then marks the roots that are not there now.</summary>
+    private void LoadRecent()
+    {
+        Recent.Clear();
+        foreach (var root in Settings.Load().Recent()) Recent.Add(new RecentRootViewModel(root, RootName(root.Path)));
+        OnPropertyChanged(nameof(HasRecent));
+        foreach (var root in Recent) _ = root.CheckAsync();
+    }
+
+    [RelayCommand]
+    private async Task OpenRecent(RecentRootViewModel root)
+    {
+        if (IsBusy) return;
+        if (await root.CheckAsync()) await OpenRootAsync(root.Path);
+        else Status = $"{root.Path} is not available. Connect the disk or share and try again.";
+    }
+
+    /// <summary>Takes a root off the list; nothing on the disk changes.</summary>
+    [RelayCommand]
+    private void ForgetRecent(RecentRootViewModel root)
+    {
+        Settings.Load().WithoutRecent(root.Path).Save();
+        Recent.Remove(root);
+        OnPropertyChanged(nameof(HasRecent));
     }
 
     public async Task OpenRootAsync(string path)
@@ -163,10 +182,11 @@ public sealed partial class MainViewModel : ObservableObject
                 _ when catalog.IsUnlocked => "Opened anyway: another Par2 Manager may still be working in this root.",
                 _ => catalog.IsFallbackLocation ? $"Root is read-only; catalog kept in {catalog.Directory}." : "",
             };
-            (Settings.Load() with { LastRoot = catalog.RootPath }).Save();
+            Settings.Load().WithOpened(catalog.RootPath).Save();
+            LoadRecent(); // for when this root closes without another one opening
             // One queue per root: the root is one disk or server (doc/spec.md, Concurrency).
             _queue = new JobQueue(() => _catalog?.Config.EffectiveParallelJobs ?? 1);
-            Jobs = new JobsViewModel(_queue, OnJobFinished);
+            Jobs = new JobsViewModel(_queue, OnJobFinished, ShowInTree);
             OnPropertyChanged(nameof(HasRoot));
             OnPropertyChanged(nameof(CanAct));
             await ReindexCore(ct);
@@ -201,6 +221,30 @@ public sealed partial class MainViewModel : ObservableObject
         Nodes.Add(root);
         RootTitle = RootDisplayName(_catalog.RootPath);
         Selected = Flatten(Nodes).FirstOrDefault(n => n.RelPath == keepPath) ?? root;
+    }
+
+    /// <summary>Set by the window: scrolls the tree to a node whose parents have just been expanded.</summary>
+    public Action<NodeViewModel>? ScrollToNode { get; set; }
+
+    /// <summary>
+    /// Selects what a job works on: its data file, or the folder of a set with several files. When that is not in the
+    /// tree (any more), the nearest folder above it.
+    /// </summary>
+    private void ShowInTree(Job job)
+    {
+        if (_index is null || Nodes.Count == 0) return;
+        var path = ParityJobs.PlaceInTree(job, _index);
+        var node = Nodes[0];
+        while (node.RelPath != path)
+        {
+            var next = node.Children.FirstOrDefault(c =>
+                c.RelPath == path || (c.IsFolder && path.StartsWith(c.RelPath + "/", StringComparison.Ordinal)));
+            if (next is null) break;
+            node.IsExpanded = true;
+            node = next;
+        }
+        Selected = node;
+        ScrollToNode?.Invoke(node);
     }
 
     private static IEnumerable<NodeViewModel> Flatten(IEnumerable<NodeViewModel> nodes) =>
@@ -505,6 +549,9 @@ public sealed partial class MainViewModel : ObservableObject
         _index = null;
         Nodes.Clear();
         Selected = null;
+        RootPath = null;
+        RootTitle = NoRoot;
+        CatalogInfo = "";
         OnPropertyChanged(nameof(HasRoot));
         OnPropertyChanged(nameof(CanAct));
     }
