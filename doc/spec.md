@@ -17,7 +17,8 @@ verify or repair on demand.
 | Strategies: per folder, per file, each with tickbox exceptions | Bitrot-versus-edit automatic repair |
 | Verify and repair a node on demand | Job history across sessions |
 | Concurrency by physical disk / server | Incremental re-index (cache parsed par2 files) |
-| Settings per root, strategy diagrams | Windows installer (the `.deb` already installs a menu entry and icon) |
+| Settings per root, strategy diagrams | |
+| Windows installer; `.deb` with a menu entry and icon | AppImage, DMG |
 | Light and dark theme (follows the system), app icon | Theme choice in the app (System / Light / Dark) |
 | Root name selectable; double-click opens the file manager | |
 | Tree updates after every finished create or repair | |
