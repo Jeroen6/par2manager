@@ -69,7 +69,7 @@ jobs:
           tar -C publish -czf "dist/Par2Manager-$version-linux-x64.tar.gz" Par2Manager
           bash tools/package-deb.sh publish/Par2Manager "$version" dist
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.rid }}
           path: dist/*
@@ -81,7 +81,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
